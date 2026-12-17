@@ -1,9 +1,10 @@
 class_name WeaponRig
 extends Node3D
-## Modular 3-weapon first-person rig:
-## [0] SG-88 Super Shotgun (8+ pellet hitscan burst)
-## [1] MK-IV Plasma Carbine (3D energy projectiles)
-## [2] Q-9 Railgun (piercing laser + detonator blast synergy)
+## Modular 4-weapon first-person rig with primary & Right-Click Alt-Fires:
+## [0] SG-88 Super Shotgun  (Alt: Double-Barrel Meatshot 2x burst)
+## [1] MK-IV Plasma Carbine (Alt: 5-bolt Plasma Nova fan)
+## [2] Q-9 Railgun          (Alt: 1.5x Overcharged Piercer)
+## [3] M-12 Rocket Launcher (Alt: Mid-Air Airburst Detonation; supports Quake Rocket-Jumping!)
 
 signal weapon_switched(weapon_index: int, weapon_name: String)
 signal hit_confirmed(is_kill: bool)
@@ -12,6 +13,7 @@ const WEAPON_DEFS: Array[Dictionary] = [
 	{"name": "SG-88 SUPER SHOTGUN", "short": "SG-88", "cd": 0.60, "color": Color(0.96, 0.62, 0.04)},
 	{"name": "MK-IV PLASMA CARBINE", "short": "MK-IV", "cd": 0.13, "color": Color(0.22, 0.74, 0.97)},
 	{"name": "Q-9 RAILGUN", "short": "RAIL", "cd": 0.90, "color": Color(0.98, 0.44, 0.52)},
+	{"name": "M-12 ROCKET LAUNCHER", "short": "M-12", "cd": 0.82, "color": Color(0.98, 0.45, 0.09)},
 ]
 
 var current_weapon: int = 0
@@ -43,7 +45,7 @@ func _ready() -> void:
 
 
 func _build_viewmodels() -> void:
-	# [0] SG-88 Super Shotgun (Twin dark steel barrels + rust-brown forend)
+	# [0] SG-88 Super Shotgun
 	var sg := Node3D.new()
 	_add_box(sg, Vector3(-0.045, 0.02, -0.18), Vector3(0.06, 0.06, 0.62), Color(0.22, 0.23, 0.26))
 	_add_box(sg, Vector3(0.045, 0.02, -0.18), Vector3(0.06, 0.06, 0.62), Color(0.22, 0.23, 0.26))
@@ -52,7 +54,7 @@ func _build_viewmodels() -> void:
 	add_child(sg)
 	_models.append(sg)
 
-	# [1] MK-IV Plasma Carbine (Industrial chassis + glowing cyan coils)
+	# [1] MK-IV Plasma Carbine
 	var pl := Node3D.new()
 	_add_box(pl, Vector3(0.0, 0.0, -0.10), Vector3(0.14, 0.14, 0.58), Color(0.16, 0.20, 0.27))
 	for i in range(3):
@@ -60,13 +62,21 @@ func _build_viewmodels() -> void:
 	add_child(pl)
 	_models.append(pl)
 
-	# [2] Q-9 Railgun (Twin long magnetic rails + crimson energy core)
+	# [2] Q-9 Railgun
 	var rg := Node3D.new()
 	_add_box(rg, Vector3(-0.065, 0.0, -0.22), Vector3(0.045, 0.09, 0.78), Color(0.25, 0.25, 0.29))
 	_add_box(rg, Vector3(0.065, 0.0, -0.22), Vector3(0.045, 0.09, 0.78), Color(0.25, 0.25, 0.29))
 	_add_box(rg, Vector3(0.0, 0.0, -0.20), Vector3(0.05, 0.04, 0.68), Color(0.98, 0.44, 0.52), true)
 	add_child(rg)
 	_models.append(rg)
+
+	# [3] M-12 Rocket Launcher (Heavy brutalist launch tube + hazard collar)
+	var rl := Node3D.new()
+	_add_box(rl, Vector3(0.02, 0.02, -0.16), Vector3(0.19, 0.19, 0.72), Color(0.24, 0.27, 0.22))
+	_add_box(rl, Vector3(0.02, 0.02, -0.46), Vector3(0.22, 0.22, 0.10), Color(0.88, 0.48, 0.06))
+	_add_box(rl, Vector3(0.02, 0.13, -0.24), Vector3(0.05, 0.05, 0.18), Color(0.98, 0.35, 0.15), true)
+	add_child(rl)
+	_models.append(rl)
 
 
 func _add_box(parent: Node3D, pos: Vector3, sz: Vector3, col: Color, emissive: bool = false) -> void:
@@ -114,7 +124,18 @@ func can_fire() -> bool:
 	return fire_cd <= 0.0
 
 
-func fire(camera: Camera3D, shooter_peer_id: int, world_root: Node, damage_mult: float, rof_mult: float) -> void:
+func fire(camera: Camera3D, shooter_peer_id: int, world_root: Node, damage_mult: float, rof_mult: float, is_alt: bool = false) -> void:
+	# Rocket Alt-Fire (Airburst Detonation) can fire immediately while rockets are airborne!
+	if is_alt and current_weapon == 3:
+		var detonated_any: bool = false
+		for r in get_tree().get_nodes_in_group("active_rockets"):
+			if is_instance_valid(r) and int(r.get("shooter_peer_id")) == shooter_peer_id and r.has_method("detonate"):
+				r.call("detonate", 1.25)
+				detonated_any = true
+		if detonated_any:
+			recoil_offset = 0.35
+			return
+
 	if not can_fire():
 		return
 
@@ -127,53 +148,55 @@ func fire(camera: Camera3D, shooter_peer_id: int, world_root: Node, damage_mult:
 	var cam_up: Vector3 = camera.global_transform.basis.y
 
 	_muzzle_light.light_color = def["color"]
-	muzzle_timer = 0.10
+	muzzle_timer = 0.11
 
 	match current_weapon:
-		0: # SG-88 SUPER SHOTGUN
-			fire_cd = float(def["cd"]) * rof_mult
-			recoil_offset = 1.0
-			AudioSynth.play("shotgun")
-			var pellets: int = int(mods.get("shotgun_pellets", 8))
+		0: # SG-88 SUPER SHOTGUN (Alt: Double-Barrel Meatshot)
+			fire_cd = float(def["cd"]) * (1.45 if is_alt else 1.0) * rof_mult
+			recoil_offset = 1.45 if is_alt else 1.0
+			AudioSynth.play("shotgun", 0.08 if is_alt else 0.05)
+			var pellets: int = int(mods.get("shotgun_pellets", 8)) * (2 if is_alt else 1)
 			var base_dmg: float = float(mods.get("shotgun_dmg", 18.0)) * damage_mult
+			var knock_amt: float = 9.0 if is_alt else 4.5
+			var spread_lim: float = 0.075 if is_alt else 0.085
 			var space_state := camera.get_world_3d().direct_space_state
 			for _i in range(pellets):
-				var spread_x: float = randf_range(-0.085, 0.085)
-				var spread_y: float = randf_range(-0.065, 0.065)
+				var spread_x: float = randf_range(-spread_lim, spread_lim)
+				var spread_y: float = randf_range(-0.06, 0.06)
 				var dir: Vector3 = (cam_fwd + cam_right * spread_x + cam_up * spread_y).normalized()
-				_fire_hitscan_ray(space_state, cam_pos, dir, 40.0, base_dmg, 4.5, shooter_peer_id, world_root)
+				_fire_hitscan_ray(space_state, cam_pos, dir, 40.0, base_dmg, knock_amt, shooter_peer_id, world_root)
 
-		1: # MK-IV PLASMA CARBINE
-			fire_cd = float(def["cd"]) * float(mods.get("plasma_rof_mult", 1.0)) * rof_mult
-			recoil_offset = 0.35
-			AudioSynth.play("plasma", 0.12)
-			var bolt := Projectile3D.new()
-			bolt.is_player_owned = true
-			bolt.shooter_peer_id = shooter_peer_id
-			bolt.damage = 26.0 * damage_mult
-			bolt.pierce_left = int(mods.get("plasma_pierce", 0))
-			bolt.projectile_color = def["color"]
-			bolt.velocity = (cam_fwd + cam_right * randf_range(-0.015, 0.015)).normalized() * 34.0
-			world_root.add_child(bolt)
-			bolt.global_position = muzzle_pos + cam_fwd * 0.3
+		1: # MK-IV PLASMA CARBINE (Alt: 5-bolt Plasma Nova Fan)
+			if is_alt:
+				fire_cd = 0.58 * float(mods.get("plasma_rof_mult", 1.0)) * rof_mult
+				recoil_offset = 0.85
+				AudioSynth.play("plasma", 0.04, -1.0)
+				for k in range(-2, 3):
+					var dir: Vector3 = (cam_fwd + cam_right * (float(k) * 0.095)).normalized()
+					_spawn_bolt(world_root, muzzle_pos + dir * 0.35, dir * 32.0, 22.0 * damage_mult, shooter_peer_id, def["color"], int(mods.get("plasma_pierce", 0)), false)
+			else:
+				fire_cd = float(def["cd"]) * float(mods.get("plasma_rof_mult", 1.0)) * rof_mult
+				recoil_offset = 0.35
+				AudioSynth.play("plasma", 0.12)
+				var dir: Vector3 = (cam_fwd + cam_right * randf_range(-0.015, 0.015)).normalized()
+				_spawn_bolt(world_root, muzzle_pos + dir * 0.3, dir * 34.0, 26.0 * damage_mult, shooter_peer_id, def["color"], int(mods.get("plasma_pierce", 0)), false)
 
-		2: # Q-9 RAILGUN (Piercing Hitscan + Optional Detonator Shockwave)
-			fire_cd = float(def["cd"]) * rof_mult
-			recoil_offset = 1.25
+		2: # Q-9 RAILGUN (Alt: 1.5x Overcharged Super Beam)
+			fire_cd = float(def["cd"]) * (1.35 if is_alt else 1.0) * rof_mult
+			recoil_offset = 1.55 if is_alt else 1.25
 			AudioSynth.play("railgun")
-			var rail_dmg: float = float(mods.get("rail_dmg", 120.0)) * damage_mult
+			var rail_dmg: float = float(mods.get("rail_dmg", 120.0)) * (1.5 if is_alt else 1.0) * damage_mult
+			var beam_col: Color = Color(1.0, 0.82, 0.22) if is_alt else def["color"]
 			var space_state := camera.get_world_3d().direct_space_state
 			var end_pos: Vector3 = cam_pos + cam_fwd * 90.0
 
-			# Find wall stop point first (mask 1 = world)
 			var wall_q := PhysicsRayQueryParameters3D.create(cam_pos, end_pos, 1)
 			var wall_hit: Dictionary = space_state.intersect_ray(wall_q)
 			if not wall_hit.is_empty():
 				end_pos = wall_hit["position"]
 
-			HitBeam3D.spawn(world_root, muzzle_pos, end_pos, def["color"], 0.055, 0.42)
+			HitBeam3D.spawn(world_root, muzzle_pos, end_pos, beam_col, 0.085 if is_alt else 0.055, 0.48)
 
-			# Pierce every enemy along segment (mask 4 = enemies)
 			var exclude: Array[RID] = []
 			for _step in range(12):
 				var eq := PhysicsRayQueryParameters3D.create(cam_pos, end_pos, 4)
@@ -186,11 +209,33 @@ func fire(camera: Camera3D, shooter_peer_id: int, world_root: Node, damage_mult:
 				if collider is Node3D and collider.has_method("apply_damage"):
 					var killed: bool = bool(collider.call("apply_damage", rail_dmg, cam_fwd * 10.0, shooter_peer_id, true))
 					_on_enemy_struck(collider as Node3D, killed, shooter_peer_id, world_root)
-					# Rail Detonator blast synergy
 					var blast_lvl: int = int(mods.get("rail_blast", 0))
 					if blast_lvl > 0:
 						AudioSynth.play("explosion")
+						ExplosionVFX3D.spawn(world_root, hit["position"], 5.5, Color(0.98, 0.45, 0.09))
 						_trigger_splash(hit["position"], 5.5, 70.0 * blast_lvl, collider, shooter_peer_id, world_root)
+
+		3: # M-12 ROCKET LAUNCHER (Primary warhead; rocket-jump capable)
+			fire_cd = float(def["cd"]) * rof_mult
+			recoil_offset = 1.35
+			AudioSynth.play("rocket")
+			_spawn_bolt(world_root, muzzle_pos + cam_fwd * 0.45, cam_fwd * 24.0, 115.0 * damage_mult, shooter_peer_id, def["color"], 0, true)
+
+
+func _spawn_bolt(world_root: Node, pos: Vector3, vel: Vector3, dmg: float, peer_id: int, col: Color, pierce: int, rocket: bool) -> Projectile3D:
+	var bolt := Projectile3D.new()
+	bolt.is_player_owned = true
+	bolt.is_rocket = rocket
+	bolt.blast_radius = 6.0 if rocket else 0.0
+	bolt.radius = 0.28 if rocket else 0.22
+	bolt.shooter_peer_id = peer_id
+	bolt.damage = dmg
+	bolt.pierce_left = pierce
+	bolt.projectile_color = col
+	bolt.velocity = vel
+	world_root.add_child(bolt)
+	bolt.global_position = pos
+	return bolt
 
 
 func _fire_hitscan_ray(space_state: PhysicsDirectSpaceState3D, origin: Vector3, dir: Vector3, max_dist: float, dmg: float, knock: float, peer_id: int, world_root: Node) -> void:

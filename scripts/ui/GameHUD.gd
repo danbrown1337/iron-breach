@@ -143,14 +143,14 @@ func _build_hud() -> void:
 	_dash_bar = _make_bar(Color(0.96, 0.62, 0.04), 8)
 	bl.add_child(_dash_bar)
 
-	# Bottom-Right Weapon Slots
+	# Bottom-Right Weapon Slots (4 weapons + Alt-Fire hint)
 	var br := HBoxContainer.new()
 	br.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	br.offset_left = -320
+	br.offset_left = -410
 	br.offset_right = -18
 	br.offset_top = -54
 	br.offset_bottom = -18
-	br.add_theme_constant_override("separation", 10)
+	br.add_theme_constant_override("separation", 8)
 	add_child(br)
 
 	for i in range(WeaponRig.WEAPON_DEFS.size()):

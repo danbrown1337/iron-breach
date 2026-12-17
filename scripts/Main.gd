@@ -132,6 +132,8 @@ func _rpc_advance_sector(next_sector: int) -> void:
 	var idx: int = 0
 	for p in _players_by_id.values():
 		if is_instance_valid(p) and p is PlayerController:
+			if p.is_downed:
+				p._rpc_complete_revive.rpc()
 			p.global_position = spawns[idx % spawns.size()]
 			p.velocity = Vector3.ZERO
 			idx += 1
@@ -139,10 +141,10 @@ func _rpc_advance_sector(next_sector: int) -> void:
 
 
 func _on_player_died(_pid: int) -> void:
-	# Check if all squad members are down
+	# Check if all squad members are dead or downed
 	var any_alive: bool = false
 	for p in _players_by_id.values():
-		if is_instance_valid(p) and p is PlayerController and not p.is_dead:
+		if is_instance_valid(p) and p is PlayerController and not p.is_dead and not p.is_downed:
 			any_alive = true
 			break
 	if not any_alive:

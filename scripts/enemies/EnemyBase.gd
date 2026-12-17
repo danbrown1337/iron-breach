@@ -172,6 +172,9 @@ func _physics_process(delta: float) -> void:
 		if chill_timer <= 0.0 and flash_timer <= 0.0 and _body_mat:
 			_body_mat.albedo_color = _base_body_color
 
+	if not SteamNet.is_host():
+		return
+
 	var target: Node3D = _find_nearest_player()
 	if target == null:
 		return
@@ -287,12 +290,17 @@ func _maybe_drop_pickup() -> void:
 		pk.global_position = Vector3(global_position.x, 0.85, global_position.z)
 
 
+@rpc("any_peer", "call_local", "reliable")
+func rpc_take_damage(amount: float, knockback: Vector3, attacker_peer: int, can_trigger_chill: bool) -> void:
+	apply_damage(amount, knockback, attacker_peer, can_trigger_chill)
+
+
 func _find_nearest_player() -> Node3D:
 	var best: Node3D = null
 	var best_d: float = INF
 	for p in get_tree().get_nodes_in_group("players"):
 		if p is Node3D and is_instance_valid(p):
-			if p.get("is_dead") == true:
+			if p.get("is_dead") == true or p.get("is_downed") == true:
 				continue
 			var d: float = global_position.distance_squared_to(p.global_position)
 			if d < best_d:

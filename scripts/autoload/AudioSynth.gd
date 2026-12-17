@@ -30,6 +30,7 @@ func _build_sfx_bank() -> void:
 	_streams["hurt"] = _synth_tone(150.0, 58.0, 0.16, 0.5, true)
 	_streams["pickup"] = _synth_tone(520.0, 960.0, 0.16, 0.32, false)
 	_streams["explosion"] = _synth_noise(0.32, 0.65, false)
+	_streams["rocket"] = _synth_rocket()
 
 
 func play(sfx_name: String, pitch_jitter: float = 0.06, volume_db: float = -4.0) -> void:
@@ -129,4 +130,19 @@ func _synth_noise(dur: float, amp: float, bright: bool) -> AudioStreamWAV:
 		var r: float = randf_range(-1.0, 1.0)
 		lp = lerpf(lp, r, 0.5 if bright else 0.12)
 		buf[i] = clampf(lp * pow(1.0 - t, 1.4) * amp, -1.0, 1.0)
+	return _make_wav(buf)
+
+
+func _synth_rocket() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.28)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase: float = 0.0
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(n)
+		var env: float = sin(minf(1.0, t * 5.0) * PI * 0.5) * pow(1.0 - t, 1.1)
+		phase += TAU * lerpf(110.0, 52.0, t) / float(SAMPLE_RATE)
+		lp = lerpf(lp, randf_range(-1.0, 1.0), 0.24)
+		buf[i] = clampf((sin(phase) * 0.45 + lp * 0.75) * env, -1.0, 1.0)
 	return _make_wav(buf)

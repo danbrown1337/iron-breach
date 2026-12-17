@@ -1,10 +1,12 @@
 class_name PlayerController
 extends CharacterBody3D
-## Quake / Ultrakill-inspired 3D FPS Controller with air-strafe momentum, directional Dash
-## (with i-frames + FOV kick), coyote time, Steam Deck gamepad look, and MultiplayerSynchronizer.
+## Quake / Ultrakill-inspired 3D FPS Controller with air-strafe momentum, Quake Rocket-Jumping,
+## directional Dash (i-frames + FOV kick), Alt-Fires, Steam Deck gamepad look,
+## and 2-4 Player Co-op Downed / Proximity Revive Beacon system.
 
 signal stats_changed(hp: float, max_hp: float, armor: float, dash_ratio: float, quad_timer: float, adrenaline_timer: float)
 signal player_died(peer_id: int)
+signal player_downed_changed(peer_id: int, downed: bool)
 signal hitmarker_flash(is_kill: bool)
 signal hurt_flash()
 signal heal_flash()
@@ -19,6 +21,8 @@ const GRAVITY: float = 21.5
 const DASH_SPEED: float = 28.0
 const DASH_DURATION: float = 0.16
 const DASH_BASE_CD: float = 1.45
+const REVIVE_DURATION: float = 2.5
+const REVIVE_RADIUS: float = 3.4
 
 @export var peer_id: int = 1
 @export var callsign: String = "VANGUARD"
@@ -27,6 +31,8 @@ var hp: float = 100.0
 var max_hp: float = 100.0
 var armor: float = 40.0
 var is_dead: bool = false
+var is_downed: bool = false
+var revive_progress: float = 0.0
 
 var dash_cd: float = 0.0
 var dash_timer: float = 0.0
@@ -37,6 +43,8 @@ var quad_timer: float = 0.0
 var adrenaline_timer: float = 0.0
 var bob_phase: float = 0.0
 var look_pitch: float = 0.0
+
+var _revive_beacon: Node3D = null
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -54,6 +62,8 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
 
+	_build_revive_beacon()
+
 	var local: bool = is_multiplayer_authority()
 	camera.current = local
 	weapon_rig.visible = local
@@ -68,8 +78,36 @@ func _ready() -> void:
 		_emit_stats()
 
 
+func _build_revive_beacon() -> void:
+	_revive_beacon = Node3D.new()
+	_revive_beacon.visible = false
+	add_child(_revive_beacon)
+
+	var pillar := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.14
+	cm.bottom_radius = 0.45
+	cm.height = 7.0
+	cm.radial_segments = 8
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.22, 0.78, 0.98, 0.55)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pillar.mesh = cm
+	pillar.material_override = mat
+	pillar.position = Vector3(0.0, 3.5, 0.0)
+	_revive_beacon.add_child(pillar)
+
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.22, 0.78, 0.98)
+	light.light_energy = 3.0
+	light.omni_range = 7.0
+	light.position = Vector3(0.0, 1.5, 0.0)
+	_revive_beacon.add_child(light)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_multiplayer_authority() or is_dead or not RunState.in_run:
+	if not is_multiplayer_authority() or is_dead or is_downed or not RunState.in_run:
 		return
 
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
@@ -87,13 +125,38 @@ func _unhandled_input(event: InputEvent) -> void:
 		weapon_rig.select_weapon(1)
 	elif event.is_action_pressed("weapon_3"):
 		weapon_rig.select_weapon(2)
+	elif event.is_action_pressed("weapon_4"):
+		weapon_rig.select_weapon(3)
 	elif event.is_action_pressed("weapon_next"):
 		weapon_rig.select_weapon(weapon_rig.current_weapon + 1)
 
 
 func _physics_process(delta: float) -> void:
-	if not is_multiplayer_authority() or is_dead or not RunState.in_run:
+	if not RunState.in_run:
 		return
+
+	# Check proximity revive for any downed squadmates
+	if not is_downed and not is_dead:
+		_help_revive_nearby_teammates(delta)
+
+	if not is_multiplayer_authority() or is_dead:
+		return
+
+	if is_downed:
+		# Slow downed crawl camera while awaiting teammate revive
+		head.position.y = lerpf(head.position.y, 0.65, minf(1.0, delta * 8.0))
+		weapon_rig.visible = false
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
+		var crawl_2d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		var crawl_dir: Vector3 = (transform.basis * Vector3(crawl_2d.x, 0.0, crawl_2d.y)).normalized()
+		velocity.x = crawl_dir.x * 2.2
+		velocity.z = crawl_dir.z * 2.2
+		move_and_slide()
+		return
+
+	head.position.y = lerpf(head.position.y, 1.55, minf(1.0, delta * 10.0))
+	weapon_rig.visible = true
 
 	# Steam Deck / Gamepad right-stick look
 	var joy_x: float = Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
@@ -118,7 +181,6 @@ func _physics_process(delta: float) -> void:
 	var speed_mult: float = float(mods.get("speed_mult", 1.0)) * (1.28 if adrenaline_timer > 0.0 else 1.0)
 	var max_speed: float = BASE_SPEED * speed_mult
 
-	# Movement input
 	var input_2d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var wish_dir: Vector3 = (transform.basis * Vector3(input_2d.x, 0.0, input_2d.y)).normalized()
 
@@ -178,14 +240,60 @@ func _physics_process(delta: float) -> void:
 		bob_phase += delta * horiz_speed * 1.15
 	camera.position.y = sin(bob_phase) * (0.055 if is_on_floor() and horiz_speed > 1.0 else 0.0)
 
-	# Weapon tick & Fire
+	# Weapon tick, Primary Fire & Right-Click Alt-Fire
 	weapon_rig.tick(delta, bob_phase, horiz_speed)
-	if Input.is_action_pressed("fire") and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+	if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		var dmg_mult: float = 2.5 if quad_timer > 0.0 else 1.0
 		var rof_mult: float = 0.70 if adrenaline_timer > 0.0 else 1.0
-		weapon_rig.fire(camera, peer_id, get_parent(), dmg_mult, rof_mult)
+		if Input.is_action_just_pressed("alt_fire"):
+			weapon_rig.fire(camera, peer_id, get_parent(), dmg_mult, rof_mult, true)
+		elif Input.is_action_pressed("fire"):
+			weapon_rig.fire(camera, peer_id, get_parent(), dmg_mult, rof_mult, false)
 
 	_emit_stats()
+
+
+func _help_revive_nearby_teammates(delta: float) -> void:
+	for other in get_tree().get_nodes_in_group("players"):
+		if other == self or not is_instance_valid(other) or not (other is PlayerController):
+			continue
+		var ally: PlayerController = other as PlayerController
+		if ally.is_downed and global_position.distance_to(ally.global_position) <= REVIVE_RADIUS:
+			ally.tick_revive(delta)
+
+
+func tick_revive(delta: float) -> void:
+	if not is_downed:
+		return
+	revive_progress = minf(1.0, revive_progress + delta / REVIVE_DURATION)
+	nameplate.text = "REVIVING %s (%d%%)" % [callsign, int(revive_progress * 100.0)]
+	if revive_progress >= 1.0:
+		_rpc_complete_revive.rpc()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_complete_revive() -> void:
+	is_downed = false
+	is_dead = false
+	revive_progress = 0.0
+	hp = max_hp * 0.5
+	if _revive_beacon:
+		_revive_beacon.visible = false
+	nameplate.text = callsign
+	AudioSynth.play("pickup")
+	RunState.trigger_callout("%s REVIVED!" % callsign)
+	player_downed_changed.emit(peer_id, false)
+	_emit_stats()
+
+
+func _has_living_ally() -> bool:
+	for other in get_tree().get_nodes_in_group("players"):
+		if other == self or not is_instance_valid(other) or not (other is PlayerController):
+			continue
+		var ally: PlayerController = other as PlayerController
+		if not ally.is_downed and not ally.is_dead:
+			return true
+	return false
 
 
 func _accelerate(cur_vel: Vector3, wish_dir: Vector3, wish_speed: float, accel: float, delta: float) -> Vector3:
@@ -205,9 +313,20 @@ func launch_impulse(impulse: Vector3) -> void:
 	RunState.trigger_callout("LAUNCH!")
 
 
+func apply_rocket_jump(impulse: Vector3, self_dmg: float) -> void:
+	velocity += impulse
+	velocity.y = maxf(velocity.y, impulse.y)
+	# Rocket-jump self-damage never kills a healthy player (>15 HP) so skilled players can rocket-jump aggressively
+	if hp > 15.0:
+		hp = maxf(10.0, hp - self_dmg)
+		hurt_flash.emit()
+		_emit_stats()
+	RunState.trigger_callout("ROCKET JUMP!")
+
+
 func apply_damage(amount: float) -> void:
-	if is_dead or dash_timer > 0.01:
-		return # Dash grants brief invulnerability frames
+	if is_dead or is_downed or dash_timer > 0.01:
+		return
 	AudioSynth.play("hurt")
 	hurt_flash.emit()
 	var dmg: float = amount
@@ -218,8 +337,22 @@ func apply_damage(amount: float) -> void:
 	hp = maxf(0.0, hp - dmg)
 	_emit_stats()
 	if hp <= 0.0:
-		is_dead = true
-		player_died.emit(peer_id)
+		if _has_living_ally():
+			_enter_downed_state()
+		else:
+			is_dead = true
+			player_died.emit(peer_id)
+
+
+func _enter_downed_state() -> void:
+	is_downed = true
+	revive_progress = 0.0
+	if _revive_beacon:
+		_revive_beacon.visible = true
+	nameplate.visible = true
+	nameplate.text = "DOWNED: %s — REVIVE!" % callsign
+	RunState.trigger_callout("%s DOWN! STAND NEAR TO REVIVE" % callsign)
+	player_downed_changed.emit(peer_id, true)
 
 
 func heal(amount: float) -> void:
