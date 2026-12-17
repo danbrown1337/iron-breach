@@ -1,0 +1,74 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/Main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/world/ArenaGenerator.gd" id="2_arena"]
+[ext_resource type="Script" path="res://scripts/world/WaveDirector.gd" id="3_director"]
+[ext_resource type="Shader" path="res://shaders/retro_dither_post.gdshader" id="4_shader"]
+[ext_resource type="Script" path="res://scripts/ui/MainMenu.gd" id="5_menu"]
+[ext_resource type="Script" path="res://scripts/ui/GameHUD.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/ui/RelicDraftUI.gd" id="7_draft"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_retro"]
+shader = ExtResource("4_shader")
+shader_parameter/enabled = true
+shader_parameter/pixel_scale = 2.0
+shader_parameter/color_levels = 28.0
+shader_parameter/dither_strength = 0.35
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="PreviewCam" type="Camera3D" parent="."]
+transform = Transform3D(0.92, -0.14, 0.36, 0, 0.93, 0.36, -0.39, -0.33, 0.86, 12, 8.5, 16)
+current = true
+fov = 75.0
+
+[node name="ArenaGenerator" type="Node3D" parent="."]
+script = ExtResource("2_arena")
+
+[node name="CombatRoot" type="Node3D" parent="."]
+
+[node name="WaveDirector" type="Node" parent="."]
+script = ExtResource("3_director")
+
+[node name="RetroPostLayer" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="RetroPass" type="ColorRect" parent="RetroPostLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_retro")
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="GameHUD" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_hud")
+
+[node name="RelicDraftUI" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("7_draft")
+
+[node name="MainMenu" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("5_menu")

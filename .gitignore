@@ -1,0 +1,6 @@
+.godot/
+*.tmp
+*.log
+export_presets.cfg
+builds/
+steam_sdk/

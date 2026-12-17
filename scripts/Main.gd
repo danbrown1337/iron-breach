@@ -1,0 +1,171 @@
+extends Node3D
+## Root Game Orchestrator connecting MainMenu, SteamNet lobbies, ArenaGenerator,
+## WaveDirector, networked PlayerControllers, GameHUD, RelicDraftUI, and Retro Post-Pass.
+
+const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
+
+@onready var arena_gen: ArenaGenerator = $ArenaGenerator
+@onready var combat_root: Node3D = $CombatRoot
+@onready var wave_director: WaveDirector = $WaveDirector
+@onready var retro_overlay: ColorRect = $RetroPostLayer/RetroPass
+@onready var main_menu: MainMenu = $UILayer/MainMenu
+@onready var game_hud: GameHUD = $UILayer/GameHUD
+@onready var relic_draft_ui: RelicDraftUI = $UILayer/RelicDraftUI
+
+var _players_by_id: Dictionary = {}
+var _local_player: PlayerController = null
+
+
+func _ready() -> void:
+	wave_director.setup(arena_gen, combat_root)
+	wave_director.wave_status_changed.connect(game_hud.update_hostiles)
+	wave_director.boss_status_changed.connect(game_hud.update_boss)
+	wave_director.sector_cleared.connect(_on_sector_cleared)
+
+	main_menu.solo_requested.connect(_on_solo_requested)
+	main_menu.host_coop_requested.connect(func() -> void: SteamNet.host_coop())
+	main_menu.join_coop_requested.connect(func(target: String) -> void: SteamNet.join_coop(target))
+	main_menu.launch_lobby_requested.connect(_on_launch_lobby_requested)
+	main_menu.retro_toggled.connect(_apply_retro_shader)
+	relic_draft_ui.relic_picked.connect(_on_relic_picked)
+
+	SteamNet.peer_disconnected_id.connect(_on_peer_left)
+	RunState.run_over.connect(_on_run_over)
+
+	game_hud.visible = false
+	_apply_retro_shader(RunState.retro_shader_enabled)
+	# Build Sector 1 backdrop behind title screen
+	arena_gen.build_sector(1)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") and RunState.in_run and not relic_draft_ui.visible:
+		if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		else:
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func _apply_retro_shader(enabled: bool) -> void:
+	if retro_overlay and retro_overlay.material is ShaderMaterial:
+		(retro_overlay.material as ShaderMaterial).set_shader_parameter("enabled", enabled)
+
+
+func _on_solo_requested() -> void:
+	SteamNet.start_solo()
+	_rpc_begin_run.rpc(SteamNet.players)
+
+
+func _on_launch_lobby_requested() -> void:
+	if SteamNet.is_host():
+		_rpc_begin_run.rpc(SteamNet.players)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_begin_run(roster: Dictionary) -> void:
+	RunState.reset_run()
+	RunState.in_run = true
+	main_menu.visible = false
+	game_hud.visible = true
+	relic_draft_ui.visible = false
+
+	_clear_combat_entities()
+	var info: Dictionary = wave_director.start_sector(1)
+	var spawns: Array[Vector3] = info["player_spawns"]
+
+	var idx: int = 0
+	for pid_key in roster.keys():
+		var pid: int = int(pid_key)
+		var p_info: Dictionary = roster[pid_key]
+		var spawn_pos: Vector3 = spawns[idx % spawns.size()]
+		_spawn_player(pid, str(p_info.get("name", "VANGUARD")), spawn_pos)
+		idx += 1
+
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func _spawn_player(pid: int, p_name: String, pos: Vector3) -> PlayerController:
+	var p: PlayerController = PLAYER_SCENE.instantiate() as PlayerController
+	p.name = "Player_%d" % pid
+	p.peer_id = pid
+	p.callsign = p_name
+	combat_root.add_child(p)
+	p.global_position = pos
+	_players_by_id[pid] = p
+
+	if p.is_multiplayer_authority():
+		_local_player = p
+		p.stats_changed.connect(game_hud.update_vitals)
+		p.weapon_rig.weapon_switched.connect(game_hud.update_weapon)
+		p.hitmarker_flash.connect(game_hud.flash_hitmarker)
+		p.hurt_flash.connect(func() -> void: game_hud.flash_screen(Color(0.88, 0.14, 0.14), 0.36))
+		p.heal_flash.connect(func() -> void: game_hud.flash_screen(Color(0.16, 0.80, 0.36), 0.22))
+		p.player_died.connect(_on_player_died)
+	return p
+
+
+func _on_sector_cleared(sector_num: int, choices: Array[Dictionary]) -> void:
+	_rpc_open_draft.rpc(sector_num, choices)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_open_draft(sector_num: int, choices: Array[Dictionary]) -> void:
+	if _local_player and not _local_player.is_dead:
+		_local_player.heal(25.0)
+	AudioSynth.play("pickup")
+	relic_draft_ui.open_draft(sector_num, choices)
+
+
+func _on_relic_picked(relic_id: String) -> void:
+	RunState.add_relic(relic_id)
+	AudioSynth.play("pickup")
+	if SteamNet.is_host():
+		_rpc_advance_sector.rpc(RunState.sector + 1)
+	else:
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_advance_sector(next_sector: int) -> void:
+	var info: Dictionary = wave_director.start_sector(next_sector)
+	var spawns: Array[Vector3] = info["player_spawns"]
+	var idx: int = 0
+	for p in _players_by_id.values():
+		if is_instance_valid(p) and p is PlayerController:
+			p.global_position = spawns[idx % spawns.size()]
+			p.velocity = Vector3.ZERO
+			idx += 1
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func _on_player_died(_pid: int) -> void:
+	# Check if all squad members are down
+	var any_alive: bool = false
+	for p in _players_by_id.values():
+		if is_instance_valid(p) and p is PlayerController and not p.is_dead:
+			any_alive = true
+			break
+	if not any_alive:
+		RunState.finish_run(false)
+
+
+func _on_run_over(summary: Dictionary) -> void:
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	game_hud.show_callout("BREACH FAILED — SECTOR %d | SCORE %d" % [int(summary["sector"]), int(summary["score"])])
+	main_menu.visible = true
+	game_hud.visible = false
+
+
+func _on_peer_left(pid: int) -> void:
+	if _players_by_id.has(pid):
+		var node: Node = _players_by_id[pid]
+		if is_instance_valid(node):
+			node.queue_free()
+		_players_by_id.erase(pid)
+
+
+func _clear_combat_entities() -> void:
+	_players_by_id.clear()
+	_local_player = null
+	for child in combat_root.get_children():
+		child.queue_free()
