@@ -1,0 +1,12 @@
+"DepotBuild"
+{
+	// Replace 481 with your Windows x64 Depot ID from Steamworks.
+	"DepotID" "481"
+	"FileMapping"
+	{
+		"LocalPath" "windows/*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+	"FileExclusion" "*.pdb"
+}

@@ -1,0 +1,12 @@
+"DepotBuild"
+{
+	// Replace 482 with your Linux / Steam Deck Depot ID from Steamworks.
+	"DepotID" "482"
+	"FileMapping"
+	{
+		"LocalPath" "linux/*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+	"FileExclusion" "*.debug"
+}

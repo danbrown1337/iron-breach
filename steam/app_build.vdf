@@ -1,0 +1,17 @@
+"AppBuild"
+{
+	// Replace 480 with your Steamworks Partner AppID before uploading to Steam.
+	"AppID" "480"
+	"Desc" "IRON BREACH automated SteamPipe build"
+	"BuildOutput" "./output/"
+	"ContentRoot" "../builds/"
+	"SetLive" "beta"
+	"Preview" "0"
+
+	"Depots"
+	{
+		// Replace 481 / 482 with your Windows and Linux/SteamOS Depot IDs from Steamworks.
+		"481" "depot_windows.vdf"
+		"482" "depot_linux.vdf"
+	}
+}
