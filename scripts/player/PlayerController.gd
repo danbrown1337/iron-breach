@@ -1,31 +1,34 @@
 class_name PlayerController
 extends CharacterBody3D
-## Quake / Ultrakill-inspired 3D FPS Controller with air-strafe momentum, Mid-Air Double Jump,
-## Quake Rocket-Jumping, Tesla Dash Surge (i-frames + FOV kick), Alt-Fires, Steam Deck gamepad look,
-## and 2-4 Player Co-op Downed / Proximity Revive Beacon system.
+## Modern DOOM / Quake 3D Dungeon FPS Controller:
+## Quake air-strafe momentum, Dash (i-frames + FOV kick), Double-Jump, Rocket-Jumping,
+## [E] Dungeon Puzzle Interaction & Physical Soul Core Carrying, Co-op Revive Beacons,
+## Camera Screen Shake, and Steam Deck Gamepad + Gyro support.
 
 signal stats_changed(hp: float, max_hp: float, armor: float, dash_ratio: float, quad_timer: float, adrenaline_timer: float)
+signal interact_prompt_changed(prompt_text: String)
 signal player_died(peer_id: int)
 signal player_downed_changed(peer_id: int, downed: bool)
 signal hitmarker_flash(is_kill: bool)
 signal hurt_flash()
 signal heal_flash()
 
-const BASE_SPEED: float = 11.5
+const BASE_SPEED: float = 11.2
 const GROUND_ACCEL: float = 14.0
 const GROUND_FRICTION: float = 8.5
 const AIR_ACCEL: float = 4.2
 const AIR_WISH_CAP: float = 16.5
 const BASE_JUMP: float = 8.4
 const GRAVITY: float = 21.5
-const DASH_SPEED: float = 28.0
+const DASH_SPEED: float = 27.0
 const DASH_DURATION: float = 0.16
 const DASH_BASE_CD: float = 1.45
 const REVIVE_DURATION: float = 2.5
 const REVIVE_RADIUS: float = 3.4
+const INTERACT_RADIUS: float = 4.2
 
 @export var peer_id: int = 1
-@export var callsign: String = "VANGUARD"
+@export var callsign: String = "SLAYER"
 
 var hp: float = 100.0
 var max_hp: float = 100.0
@@ -33,6 +36,7 @@ var armor: float = 40.0
 var is_dead: bool = false
 var is_downed: bool = false
 var revive_progress: float = 0.0
+var carried_core: Node3D = null
 
 var dash_cd: float = 0.0
 var dash_timer: float = 0.0
@@ -47,6 +51,7 @@ var look_pitch: float = 0.0
 var shake_strength: float = 0.0
 
 var _revive_beacon: Node3D = null
+var _last_prompt: String = ""
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -64,7 +69,6 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
 
-	# Apply Armory Meta-Progression starting vitals
 	var bonuses: Dictionary = SaveManager.get_meta_bonuses()
 	max_hp = maxf(60.0, 100.0 + float(RunState.mods.get("max_hp_bonus", 0.0)))
 	hp = max_hp
@@ -103,7 +107,6 @@ func _build_revive_beacon() -> void:
 	cm.top_radius = 0.14
 	cm.bottom_radius = 0.45
 	cm.height = 7.0
-	cm.radial_segments = 8
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(0.22, 0.78, 0.98, 0.55)
@@ -112,13 +115,6 @@ func _build_revive_beacon() -> void:
 	pillar.material_override = mat
 	pillar.position = Vector3(0.0, 3.5, 0.0)
 	_revive_beacon.add_child(pillar)
-
-	var light := OmniLight3D.new()
-	light.light_color = Color(0.22, 0.78, 0.98)
-	light.light_energy = 3.0
-	light.omni_range = 7.0
-	light.position = Vector3(0.0, 1.5, 0.0)
-	_revive_beacon.add_child(light)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -142,10 +138,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		weapon_rig.select_weapon(2)
 	elif event.is_action_pressed("weapon_4"):
 		weapon_rig.select_weapon(3)
-	elif event.is_action_pressed("weapon_5"):
-		weapon_rig.select_weapon(4)
-	elif event.is_action_pressed("weapon_6"):
-		weapon_rig.select_weapon(5)
 	elif event.is_action_pressed("weapon_next"):
 		weapon_rig.select_weapon(weapon_rig.current_weapon + 1)
 
@@ -175,7 +167,7 @@ func _physics_process(delta: float) -> void:
 	head.position.y = lerpf(head.position.y, 1.55, minf(1.0, delta * 10.0))
 	weapon_rig.visible = true
 
-	# Steam Deck / Gamepad right-stick look + optional Gyro fine-aim
+	# Steam Deck / Gamepad right-stick look + optional Gyro
 	var joy_x: float = Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
 	var joy_y: float = Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
 	if absf(joy_x) > 0.14:
@@ -201,18 +193,15 @@ func _physics_process(delta: float) -> void:
 		adrenaline_timer = maxf(0.0, adrenaline_timer - delta)
 
 	var mods: Dictionary = RunState.mods
-	var squad_bonus: float = 1.22 if (int(mods.get("squad_link", 0)) > 0 and _is_near_ally(9.0)) else 1.0
-	var speed_mult: float = float(mods.get("speed_mult", 1.0)) * (1.28 if adrenaline_timer > 0.0 else 1.0) * squad_bonus
+	var speed_mult: float = float(mods.get("speed_mult", 1.0)) * (1.28 if adrenaline_timer > 0.0 else 1.0)
 	var max_speed: float = BASE_SPEED * speed_mult
 
 	var input_2d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var wish_dir: Vector3 = (transform.basis * Vector3(input_2d.x, 0.0, input_2d.y)).normalized()
 
-	# Quake Dash + Tesla Dash Surge Relic
 	if Input.is_action_just_pressed("dash") and dash_cd <= 0.0:
 		trigger_dash(wish_dir)
 
-	# Coyote time, Jump buffer & Phantom Air-Jets (Mid-Air Double Jump)
 	if is_on_floor():
 		coyote_timer = 0.11
 		air_jumps_left = int(mods.get("extra_air_jumps", 0))
@@ -235,7 +224,6 @@ func _physics_process(delta: float) -> void:
 			jump_buffer = 0.0
 			coyote_timer = 0.0
 
-	# Quake-style horizontal acceleration (ground vs air-strafe)
 	if dash_timer > 0.0:
 		velocity.x = dash_dir.x * DASH_SPEED
 		velocity.z = dash_dir.z * DASH_SPEED
@@ -251,17 +239,24 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 		var horiz_air := Vector3(velocity.x, 0.0, velocity.z)
-		var air_acc: float = AIR_ACCEL + float(int(mods.get("extra_air_jumps", 0))) * 1.4
-		horiz_air = _accelerate(horiz_air, wish_dir, minf(AIR_WISH_CAP, max_speed * 1.35), air_acc, delta)
+		horiz_air = _accelerate(horiz_air, wish_dir, minf(AIR_WISH_CAP, max_speed * 1.35), AIR_ACCEL, delta)
 		velocity.x = horiz_air.x
 		velocity.z = horiz_air.z
 
 	move_and_slide()
 
-	# Camera strafe tilt, head-bob & Dash FOV kick
-	var target_tilt: float = -input_2d.x * 0.032
+	# Hold carried Soul Core visibly in left hand lighting dark catacombs!
+	if carried_core != null and is_instance_valid(carried_core):
+		var hold_pos: Vector3 = camera.global_position - camera.global_transform.basis.z * 1.15 - camera.global_transform.basis.x * 0.45 - camera.global_transform.basis.y * 0.25
+		carried_core.global_position = carried_core.global_position.lerp(hold_pos, minf(1.0, delta * 18.0))
+
+	# Check nearby [E] dungeon interactables (Soul Core, Pedestals, Rune Switches, Relic Altars, Exit Portal)
+	_poll_interactables()
+
+	# Camera tilt, head-bob & screen shake
+	var target_tilt: float = -input_2d.x * 0.030
 	camera.rotation.z = lerpf(camera.rotation.z, target_tilt, minf(1.0, delta * 14.0))
-	var target_fov: float = RunState.base_fov + (12.0 if dash_timer > 0.0 else 0.0) + (4.0 if adrenaline_timer > 0.0 else 0.0)
+	var target_fov: float = RunState.base_fov + (10.0 if dash_timer > 0.0 else 0.0)
 	camera.fov = lerpf(camera.fov, target_fov, minf(1.0, delta * 12.0))
 
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
@@ -271,72 +266,60 @@ func _physics_process(delta: float) -> void:
 	if shake_strength > 0.001:
 		shake_off = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * (shake_strength * 0.18)
 		shake_strength = maxf(0.0, shake_strength - delta * 2.4)
-	camera.position = Vector3(shake_off.x, sin(bob_phase) * (0.055 if is_on_floor() and horiz_speed > 1.0 else 0.0) + shake_off.y, 0.0)
+	camera.position = Vector3(shake_off.x, sin(bob_phase) * (0.05 if is_on_floor() and horiz_speed > 1.0 else 0.0) + shake_off.y, 0.0)
 
-	# Weapon tick, Fan-The-Hammer burst, Primary Fire & Kinetic Parry Palm ([F])
+	# Weapons
 	weapon_rig.tick(delta, bob_phase, horiz_speed)
-	var dmg_mult: float = (2.5 if quad_timer > 0.0 else 1.0) * squad_bonus
-	var rof_mult: float = 0.70 if adrenaline_timer > 0.0 else 1.0
-	weapon_rig.process_fan_burst(delta, camera, self, peer_id, get_parent(), dmg_mult)
-
-	if Input.is_action_just_pressed("parry_palm"):
-		trigger_parry_palm()
-
 	if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		var dmg_mult: float = 2.5 if quad_timer > 0.0 else 1.0
+		var rof_mult: float = 0.70 if adrenaline_timer > 0.0 else 1.0
 		if Input.is_action_just_pressed("alt_fire"):
 			weapon_rig.fire(camera, peer_id, get_parent(), dmg_mult, rof_mult, true, self)
 		elif Input.is_action_pressed("fire"):
 			weapon_rig.fire(camera, peer_id, get_parent(), dmg_mult, rof_mult, false, self)
 
-	# Solar Void Safety Updraft if player falls through a shattered floor tile!
-	if global_position.y < -6.5:
-		global_position = Vector3(clampf(global_position.x, -14.0, 14.0), 1.6, clampf(global_position.z, -14.0, 14.0))
-		velocity.y = 18.0
-		apply_damage(15.0)
-		AudioSynth.play("jumppad")
-		RunState.trigger_callout("SOLAR UPDRAFT!")
-
 	_emit_stats()
 
 
-func trigger_parry_palm() -> bool:
-	var cam_pos: Vector3 = camera.global_position
-	var cam_fwd: Vector3 = -camera.global_transform.basis.z
-	var parried: bool = false
-
-	# 1. Catch & punch enemy projectiles back at 3x velocity!
-	for node in get_parent().get_children():
-		if not is_instance_valid(node) or not (node is Projectile3D):
+func _poll_interactables() -> void:
+	var best: Node3D = null
+	var best_d: float = INTERACT_RADIUS
+	for node in get_tree().get_nodes_in_group("interactables"):
+		if not is_instance_valid(node) or not (node is Node3D):
 			continue
-		var proj: Projectile3D = node as Projectile3D
-		if proj.is_player_owned:
+		var n3: Node3D = node as Node3D
+		if n3 == carried_core:
 			continue
-		if proj.global_position.distance_to(cam_pos) <= 6.0:
-			proj.is_player_owned = true
-			proj.shooter_peer_id = peer_id
-			proj.velocity = cam_fwd * maxf(34.0, proj.velocity.length() * 2.5)
-			proj.damage = maxf(95.0, proj.damage * 4.0)
-			proj.projectile_color = Color(0.18, 0.94, 1.0)
-			proj.life = 3.0
-			parried = true
+		var d: float = global_position.distance_to(n3.global_position)
+		if d < best_d and n3.has_method("get_interact_prompt"):
+			var pr: String = str(n3.call("get_interact_prompt"))
+			if not pr.is_empty():
+				best_d = d
+				best = n3
 
-	if parried:
-		AudioSynth.play("kill", 0.02, 2.0)
-		add_shake(0.28)
-		heal(15.0)
-		RunState.trigger_callout("PARRIED!! +15 HP")
+	var prompt: String = str(best.call("get_interact_prompt")) if best != null else ""
+	if prompt != _last_prompt:
+		_last_prompt = prompt
+		interact_prompt_changed.emit(prompt)
 
-	# 2. Kinetic Shove wave — punts nearby enemies straight into shattered Solar Void holes!
-	for e in get_tree().get_nodes_in_group("enemies"):
-		if not is_instance_valid(e) or not (e is Node3D):
-			continue
-		var diff: Vector3 = (e as Node3D).global_position - global_position
-		if diff.length() <= 6.5 and e.has_method("apply_damage"):
-			var shove: Vector3 = (cam_fwd + Vector3.UP * 0.25).normalized() * 24.0
-			e.call("apply_damage", 22.0, shove, peer_id, false)
-	if not parried:
-		AudioSynth.play("dash", 0.1)
-	return parried
+	if best != null and Input.is_action_just_pressed("interact") and best.has_method("interact"):
+		best.call("interact", self)
+
+
+func pickup_soul_core(core: Node3D) -> bool:
+	if carried_core != null:
+		return false
+	carried_core = core
+	return true
+
+
+func deliver_soul_core() -> Node3D:
+	if carried_core == null or not is_instance_valid(carried_core):
+		carried_core = null
+		return null
+	var c: Node3D = carried_core
+	carried_core = null
+	return c
 
 
 func trigger_dash(wish_dir: Vector3) -> void:
@@ -345,14 +328,10 @@ func trigger_dash(wish_dir: Vector3) -> void:
 	dash_timer = DASH_DURATION
 	dash_dir = wish_dir if wish_dir.length_squared() > 0.01 else -transform.basis.z
 	AudioSynth.play("dash")
-
-	# Tesla Dash Surge Relic: zap nearby enemies on Dash!
 	var tesla_dmg: float = float(mods.get("tesla_dash_dmg", 0.0))
 	if tesla_dmg > 0.0 and get_parent():
 		for e in get_tree().get_nodes_in_group("enemies"):
-			if not is_instance_valid(e) or not (e is Node3D):
-				continue
-			if (e as Node3D).global_position.distance_to(global_position) <= 6.5:
+			if is_instance_valid(e) and e is Node3D and (e as Node3D).global_position.distance_to(global_position) <= 6.5:
 				HitBeam3D.spawn(get_parent(), global_position + Vector3.UP, (e as Node3D).global_position + Vector3.UP, Color(0.28, 0.86, 1.0), 0.04, 0.25)
 				if e.has_method("apply_damage"):
 					e.call("apply_damage", tesla_dmg, Vector3.ZERO, peer_id, true)
@@ -368,8 +347,7 @@ func trigger_air_jump(wish_dir: Vector3) -> void:
 
 
 func _help_revive_nearby_teammates(delta: float) -> void:
-	var bonuses: Dictionary = SaveManager.get_meta_bonuses()
-	var rev_mult: float = float(bonuses.get("revive_speed_mult", 1.0))
+	var rev_mult: float = float(SaveManager.get_meta_bonuses().get("revive_speed_mult", 1.0))
 	for other in get_tree().get_nodes_in_group("players"):
 		if other == self or not is_instance_valid(other) or not (other is PlayerController):
 			continue
@@ -409,16 +387,6 @@ func _has_living_ally() -> bool:
 			continue
 		var ally: PlayerController = other as PlayerController
 		if not ally.is_downed and not ally.is_dead:
-			return true
-	return false
-
-
-func _is_near_ally(radius: float) -> bool:
-	for other in get_tree().get_nodes_in_group("players"):
-		if other == self or not is_instance_valid(other) or not (other is PlayerController):
-			continue
-		var ally: PlayerController = other as PlayerController
-		if not ally.is_downed and not ally.is_dead and global_position.distance_to(ally.global_position) <= radius:
 			return true
 	return false
 
@@ -465,21 +433,17 @@ func apply_damage(amount: float) -> void:
 	_emit_stats()
 	if hp <= 0.0:
 		if _has_living_ally():
-			_enter_downed_state()
+			is_downed = true
+			revive_progress = 0.0
+			if _revive_beacon:
+				_revive_beacon.visible = true
+			nameplate.visible = true
+			nameplate.text = "DOWNED: %s — REVIVE!" % callsign
+			RunState.trigger_callout("%s DOWN! STAND NEAR TO REVIVE" % callsign)
+			player_downed_changed.emit(peer_id, true)
 		else:
 			is_dead = true
 			player_died.emit(peer_id)
-
-
-func _enter_downed_state() -> void:
-	is_downed = true
-	revive_progress = 0.0
-	if _revive_beacon:
-		_revive_beacon.visible = true
-	nameplate.visible = true
-	nameplate.text = "DOWNED: %s — REVIVE!" % callsign
-	RunState.trigger_callout("%s DOWN! STAND NEAR TO REVIVE" % callsign)
-	player_downed_changed.emit(peer_id, true)
 
 
 func heal(amount: float) -> void:
@@ -503,7 +467,7 @@ func collect_pickup(pickup_type: String) -> bool:
 			return true
 		"quad":
 			quad_timer = 8.0 + float(RunState.mods.get("quad_duration_bonus", 0.0))
-			RunState.trigger_callout("OVERDRIVE x2.5 DMG!")
+			RunState.trigger_callout("QUAD DAMAGE x2.5!")
 			_emit_stats()
 			return true
 	return false
@@ -516,8 +480,6 @@ func _on_hit_confirmed(is_kill: bool) -> void:
 		if vamp > 0.0:
 			heal(vamp)
 		var arm_kill: float = float(RunState.mods.get("armor_on_kill", 0.0))
-		if int(RunState.mods.get("squad_link", 0)) > 0 and not _has_living_ally():
-			arm_kill += 4.0
 		if arm_kill > 0.0:
 			armor = minf(100.0, armor + arm_kill)
 			_emit_stats()

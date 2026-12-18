@@ -59,8 +59,8 @@ func _build_ui() -> void:
 	panel.add_child(vbox)
 
 	var sub := Label.new()
-	sub.text = "NEO-RETRO SOLO & 4P CO-OP ROGUELITE ARENA FPS"
-	sub.add_theme_color_override("font_color", Color(0.96, 0.62, 0.04))
+	sub.text = "MODERN PBR GOTHIC-DEMON & QUAKE ROGUELIKE DUNGEON FPS"
+	sub.add_theme_color_override("font_color", Color(0.96, 0.56, 0.14))
 	sub.add_theme_font_size_override("font_size", 12)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(sub)
@@ -153,7 +153,7 @@ func _build_ui() -> void:
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.add_theme_color_override("font_color", Color(0.82, 0.78, 0.70))
 	_status_label.add_theme_font_size_override("font_size", 12)
-	_status_label.text = "LMB Fire & Revolve Chamber • RMB FAN THE HAMMER (6-Shot Combo) • F Parry Palm & Shove • Shift Dash"
+	_status_label.text = "WASD Move • E Interact / Carry Soul Core • LMB Shoot • RMB Alt-Fire • Shift Dash • 1-4 Weapons"
 	vbox.add_child(_status_label)
 
 

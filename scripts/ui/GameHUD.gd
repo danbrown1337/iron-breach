@@ -1,12 +1,15 @@
 class_name GameHUD
 extends Control
-## Diegetic Boomer-Shooter HUD: Crosshair + Hitmarker, HP/Armor/Dash bars, Weapon Slots,
-## Boss HP bar, Combo Announcer, and Hurt/Heal screen flashes.
+## Modern Gothic-Demon Dungeon FPS HUD:
+## Live Puzzle Objective Tracker, [E] Interaction Prompt, Crosshair/Hitmarker,
+## Boss Health Bar, Vitals, 4-Weapon Arsenal Strip, and Achievement Unlock Toasts.
 
 var _sector_label: Label
+var _objective_label: Label
 var _hostiles_label: Label
 var _score_label: Label
 var _callout_label: Label
+var _interact_label: Label
 var _hp_bar: ProgressBar
 var _hp_text: Label
 var _armor_bar: ProgressBar
@@ -18,13 +21,13 @@ var _boss_title_label: Label
 var _boss_bar: ProgressBar
 var _flash_rect: ColorRect
 var _hitmarker_label: Label
+var _toast_panel: PanelContainer
+var _toast_label: Label
 
 var _callout_timer: float = 0.0
 var _hitmarker_timer: float = 0.0
 var _flash_alpha: float = 0.0
 var _flash_color: Color = Color(0.85, 0.15, 0.15, 0.0)
-var _toast_panel: PanelContainer
-var _toast_label: Label
 var _toast_timer: float = 0.0
 
 
@@ -40,14 +43,13 @@ func _ready() -> void:
 
 
 func _build_hud() -> void:
-	# Fullscreen damage/heal flash overlay
 	_flash_rect = ColorRect.new()
 	_flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_flash_rect.color = Color(1, 0, 0, 0)
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_flash_rect)
 
-	# Crosshair & Hitmarker (Center)
+	# Crosshair & Hitmarker
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,20 +68,39 @@ func _build_hud() -> void:
 	_hitmarker_label.add_theme_color_override("font_color", Color(0.98, 0.72, 0.12))
 	center.add_child(_hitmarker_label)
 
-	# Top-Left Sector & Score Panel
+	# Center-Bottom [E] Dungeon Interact Prompt
+	_interact_label = Label.new()
+	_interact_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_interact_label.offset_left = -280
+	_interact_label.offset_right = 280
+	_interact_label.offset_top = -135
+	_interact_label.offset_bottom = -95
+	_interact_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_interact_label.add_theme_font_size_override("font_size", 18)
+	_interact_label.add_theme_color_override("font_color", Color(0.32, 1.0, 0.65))
+	_interact_label.visible = false
+	add_child(_interact_label)
+
+	# Top-Left Floor, Puzzle Objective & Score
 	var tl := VBoxContainer.new()
 	tl.position = Vector2(18, 16)
 	add_child(tl)
 
 	_sector_label = Label.new()
-	_sector_label.text = "SECTOR 1 // FOUNDRY GRID"
-	_sector_label.add_theme_color_override("font_color", Color(0.96, 0.62, 0.04))
+	_sector_label.text = "FLOOR 1 // IRON CATACOMBS"
+	_sector_label.add_theme_color_override("font_color", Color(0.98, 0.62, 0.14))
 	_sector_label.add_theme_font_size_override("font_size", 15)
 	tl.add_child(_sector_label)
 
+	_objective_label = Label.new()
+	_objective_label.text = "UNSEAL BOSS GATE: [WEST] Soul Core  |  [EAST] 3-Rune Seal"
+	_objective_label.add_theme_color_override("font_color", Color(0.32, 0.96, 0.64))
+	_objective_label.add_theme_font_size_override("font_size", 13)
+	tl.add_child(_objective_label)
+
 	_hostiles_label = Label.new()
-	_hostiles_label.text = "HOSTILES: 0"
-	_hostiles_label.add_theme_font_size_override("font_size", 14)
+	_hostiles_label.text = "DEMONS IN DUNGEON: 0"
+	_hostiles_label.add_theme_font_size_override("font_size", 13)
 	tl.add_child(_hostiles_label)
 
 	_score_label = Label.new()
@@ -91,8 +112,8 @@ func _build_hud() -> void:
 	# Top-Center Boss Bar & Announcer Callout
 	var tc := VBoxContainer.new()
 	tc.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	tc.offset_left = -220
-	tc.offset_right = 220
+	tc.offset_left = -240
+	tc.offset_right = 240
 	tc.offset_top = 18
 	tc.offset_bottom = 140
 	tc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -103,9 +124,9 @@ func _build_hud() -> void:
 	tc.add_child(_boss_box)
 
 	_boss_title_label = Label.new()
-	_boss_title_label.text = "WARDEN-09 // ARENA TITAN"
+	_boss_title_label.text = "ARCH-WARDEN // DEMON LORD"
 	_boss_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_boss_title_label.add_theme_color_override("font_color", Color(0.98, 0.72, 0.15))
+	_boss_title_label.add_theme_color_override("font_color", Color(1.0, 0.52, 0.16))
 	_boss_box.add_child(_boss_title_label)
 
 	_boss_bar = _make_bar(Color(0.86, 0.15, 0.15), 14)
@@ -113,12 +134,12 @@ func _build_hud() -> void:
 
 	_callout_label = Label.new()
 	_callout_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_callout_label.add_theme_font_size_override("font_size", 28)
-	_callout_label.add_theme_color_override("font_color", Color(0.98, 0.74, 0.14))
+	_callout_label.add_theme_font_size_override("font_size", 26)
+	_callout_label.add_theme_color_override("font_color", Color(0.98, 0.74, 0.18))
 	_callout_label.visible = false
 	tc.add_child(_callout_label)
 
-	# Bottom-Left Vitals (HP, Armor, Dash)
+	# Bottom-Left Vitals
 	var bl := VBoxContainer.new()
 	bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	bl.offset_left = 18
@@ -148,27 +169,27 @@ func _build_hud() -> void:
 	_dash_bar = _make_bar(Color(0.96, 0.62, 0.04), 8)
 	bl.add_child(_dash_bar)
 
-	# Bottom-Right Weapon Slots (6 weapons)
+	# Bottom-Right 4-Weapon Arsenal Strip
 	var br := HBoxContainer.new()
 	br.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	br.offset_left = -540
+	br.offset_left = -430
 	br.offset_right = -18
 	br.offset_top = -54
 	br.offset_bottom = -18
-	br.add_theme_constant_override("separation", 6)
+	br.add_theme_constant_override("separation", 8)
 	add_child(br)
 
 	for i in range(WeaponRig.WEAPON_DEFS.size()):
 		var lbl := Label.new()
 		lbl.text = "[%d] %s" % [i + 1, str(WeaponRig.WEAPON_DEFS[i]["short"])]
-		lbl.custom_minimum_size = Vector2(78, 32)
+		lbl.custom_minimum_size = Vector2(96, 32)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		br.add_child(lbl)
 		_weapon_labels.append(lbl)
 	update_weapon(0, "")
 
-	# Top-Right Achievement Unlock Toast Banner
+	# Top-Right Achievement Unlock Toast
 	_toast_panel = PanelContainer.new()
 	_toast_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_toast_panel.offset_left = -330
@@ -224,6 +245,15 @@ func _process(delta: float) -> void:
 		_toast_panel.modulate.a = clampf(_toast_timer * 1.5, 0.0, 1.0)
 
 
+func update_objective(text: String) -> void:
+	_objective_label.text = text
+
+
+func update_interact_prompt(prompt: String) -> void:
+	_interact_label.text = prompt
+	_interact_label.visible = not prompt.is_empty()
+
+
 func update_vitals(hp: float, max_hp: float, armor: float, dash_ratio: float, quad_t: float, adren_t: float) -> void:
 	_hp_text.text = "HP %d / %d   |   ARM %d" % [ceili(hp), ceili(max_hp), ceili(armor)]
 	_hp_bar.max_value = max_hp
@@ -232,7 +262,7 @@ func update_vitals(hp: float, max_hp: float, armor: float, dash_ratio: float, qu
 	_dash_bar.value = dash_ratio * 100.0
 	var buffs: PackedStringArray = []
 	if quad_t > 0.0:
-		buffs.append("OVERDRIVE %.1fs" % quad_t)
+		buffs.append("QUAD DAMAGE %.1fs" % quad_t)
 	if adren_t > 0.0:
 		buffs.append("ADRENALINE %.1fs" % adren_t)
 	_buff_label.text = "  |  ".join(buffs)
@@ -245,21 +275,11 @@ func update_weapon(weapon_index: int, _weapon_name: String) -> void:
 		_weapon_labels[i].add_theme_color_override("font_color", col)
 
 
-func update_drum(chambers: Array[String], active_index: int) -> void:
-	for i in range(mini(chambers.size(), _weapon_labels.size())):
-		var pid: String = chambers[i]
-		var def: Dictionary = WeaponRig.PAYLOADS.get(pid, WeaponRig.PAYLOADS["RAIL_LANCE"])
-		var active: bool = (i == active_index)
-		_weapon_labels[i].text = "%s[%d:%s]" % ["▸" if active else "", i + 1, str(def["short"])]
-		var col: Color = def["color"] if active else Color(0.58, 0.58, 0.62)
-		_weapon_labels[i].add_theme_color_override("font_color", col)
-
-
 func update_hostiles(remaining: int) -> void:
-	_hostiles_label.text = "HOSTILES: %d" % remaining
+	_hostiles_label.text = "DEMONS IN DUNGEON: %d" % remaining
 
 
-func update_boss(active: bool, cur_hp: float, max_hp: float, boss_label: String = "WARDEN-09 // ARENA TITAN") -> void:
+func update_boss(active: bool, cur_hp: float, max_hp: float, boss_label: String = "ARCH-WARDEN // DEMON LORD") -> void:
 	_boss_box.visible = active
 	if not boss_label.is_empty():
 		_boss_title_label.text = boss_label
@@ -281,7 +301,7 @@ func flash_screen(col: Color, alpha: float = 0.35) -> void:
 func show_callout(text: String) -> void:
 	_callout_label.text = text
 	_callout_label.visible = true
-	_callout_timer = 2.0
+	_callout_timer = 2.2
 
 
 func _on_score_changed(score: int, kills: int, combo: int) -> void:
@@ -290,7 +310,7 @@ func _on_score_changed(score: int, kills: int, combo: int) -> void:
 
 
 func _on_sector_changed(sector: int, arena_name: String) -> void:
-	_sector_label.text = "SECTOR %d // %s" % [sector, arena_name]
+	_sector_label.text = "FLOOR %d // %s" % [sector, arena_name]
 
 
 func _on_achievement_unlocked(_ach_id: String, title: String, desc: String) -> void:

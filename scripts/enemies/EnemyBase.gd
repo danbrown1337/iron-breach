@@ -1,81 +1,77 @@
 class_name EnemyBase
 extends CharacterBody3D
-## 3D Neo-Retro Enemy supporting 5 archetypes: imp, trooper, brute, drone, boss (Warden-09).
+## Sculpted 3D Demons & Quake Baddies (Modern PBR):
+## - imp          : Horned crimson Hell Imp (fast, throws fireballs)
+## - shambler     : Bone-white Quake Shambler (leaps & blasts blue chain-lightning!)
+## - death_knight : Armored Quake Death Knight (sweeping 5-bolt hellfire fan!)
+## - cacodemon    : Floating horned cyclops Cacodemon (hovers & spits plasma spheres)
+## - boss         : Arch-Warden Demon Lord (Sanctum Boss — sweeping bolts + lightning!)
 
 signal died(enemy: EnemyBase, is_boss: bool, score_value: int)
 signal boss_hp_changed(hp: float, max_hp: float)
 
 const ARCHETYPES: Dictionary = {
 	"imp": {
-		"hp": 60.0, "speed": 6.4, "scale": 1.0, "hover": 0.0,
-		"atk_cd": 1.45, "dmg": 11.0, "score": 120, "label": "SKITTER IMP",
-		"body_color": Color(0.62, 0.11, 0.11), "glow_color": Color(0.98, 0.78, 0.16),
+		"hp": 65.0, "speed": 6.4, "scale": 1.0, "hover": 0.0,
+		"atk_cd": 1.45, "dmg": 11.0, "score": 130, "label": "HELL IMP",
+		"body_color": Color(0.55, 0.14, 0.11), "glow_color": Color(1.0, 0.56, 0.10),
 	},
-	"trooper": {
-		"hp": 90.0, "speed": 5.0, "scale": 1.08, "hover": 0.0,
-		"atk_cd": 1.50, "dmg": 12.0, "score": 160, "label": "IRON TROOPER",
-		"body_color": Color(0.32, 0.34, 0.38), "glow_color": Color(0.97, 0.45, 0.09),
+	"shambler": {
+		"hp": 210.0, "speed": 5.2, "scale": 1.42, "hover": 0.0,
+		"atk_cd": 1.65, "dmg": 18.0, "score": 340, "label": "QUAKE SHAMBLER",
+		"body_color": Color(0.76, 0.72, 0.68), "glow_color": Color(0.28, 0.78, 1.0),
 	},
-	"brute": {
-		"hp": 210.0, "speed": 4.4, "scale": 1.45, "hover": 0.0,
-		"atk_cd": 1.15, "dmg": 22.0, "score": 300, "label": "BREACHER BRUTE",
-		"body_color": Color(0.36, 0.19, 0.13), "glow_color": Color(0.95, 0.25, 0.15),
+	"death_knight": {
+		"hp": 145.0, "speed": 4.8, "scale": 1.18, "hover": 0.0,
+		"atk_cd": 1.75, "dmg": 13.0, "score": 260, "label": "DEATH KNIGHT",
+		"body_color": Color(0.18, 0.19, 0.22), "glow_color": Color(1.0, 0.32, 0.10),
 	},
-	"drone": {
-		"hp": 75.0, "speed": 5.8, "scale": 0.9, "hover": 2.4,
-		"atk_cd": 1.35, "dmg": 13.0, "score": 180, "label": "PHANTOM DRONE",
-		"body_color": Color(0.18, 0.24, 0.33), "glow_color": Color(0.96, 0.24, 0.36),
-	},
-	"dreadnought": {
-		"hp": 420.0, "speed": 3.9, "scale": 1.72, "hover": 0.0,
-		"atk_cd": 0.92, "dmg": 16.0, "score": 720, "label": "IRON DREADNOUGHT [MINI-BOSS]",
-		"body_color": Color(0.24, 0.26, 0.30), "glow_color": Color(0.98, 0.62, 0.08),
-	},
-	"stalker": {
-		"hp": 330.0, "speed": 7.6, "scale": 1.35, "hover": 0.0,
-		"atk_cd": 0.78, "dmg": 14.0, "score": 680, "label": "VOID STALKER [MINI-BOSS]",
-		"body_color": Color(0.16, 0.18, 0.22), "glow_color": Color(0.22, 0.85, 0.98),
+	"cacodemon": {
+		"hp": 115.0, "speed": 5.4, "scale": 1.15, "hover": 2.6,
+		"atk_cd": 1.55, "dmg": 14.0, "score": 240, "label": "CACODEMON GAZER",
+		"body_color": Color(0.68, 0.12, 0.12), "glow_color": Color(0.32, 0.96, 0.42),
 	},
 	"boss": {
-		"hp": 840.0, "speed": 3.8, "scale": 2.1, "hover": 0.0,
-		"atk_cd": 1.0, "dmg": 18.0, "score": 1500, "label": "WARDEN-09 // ARENA TITAN",
-		"body_color": Color(0.28, 0.06, 0.06), "glow_color": Color(0.98, 0.68, 0.10),
+		"hp": 920.0, "speed": 4.2, "scale": 2.15, "hover": 0.0,
+		"atk_cd": 1.20, "dmg": 18.0, "score": 1800, "label": "ARCH-WARDEN // DEMON LORD",
+		"body_color": Color(0.26, 0.07, 0.07), "glow_color": Color(1.0, 0.48, 0.10),
 	},
 }
 
 @export var archetype: String = "imp"
 var is_boss_tier: bool = false
+var aggroed: bool = false
 
-var hp: float = 60.0
-var max_hp: float = 60.0
+var hp: float = 65.0
+var max_hp: float = 65.0
 var move_speed: float = 6.0
 var hover_height: float = 0.0
 var atk_cd: float = 1.2
-var base_atk_cd: float = 1.4
+var base_atk_cd: float = 1.45
 var attack_damage: float = 12.0
-var score_value: int = 120
+var score_value: int = 130
 var chill_timer: float = 0.0
 var flash_timer: float = 0.0
 var strafe_dir: float = 1.0
-var strafe_timer: float = 1.5
+var strafe_timer: float = 1.6
 var knockback_vel: Vector3 = Vector3.ZERO
 var _dead: bool = false
 var _body_mat: StandardMaterial3D
 var _base_body_color: Color = Color.DARK_RED
 
 
-func configure(type_name: String, sector: int, player_count: int = 1) -> void:
+func configure(type_name: String, floor_num: int, player_count: int = 1) -> void:
 	archetype = type_name if ARCHETYPES.has(type_name) else "imp"
-	is_boss_tier = archetype == "boss" or archetype == "dreadnought" or archetype == "stalker"
+	is_boss_tier = (archetype == "boss")
 	var d: Dictionary = ARCHETYPES[archetype]
-	var sector_scale: float = 1.0 + float(sector - 1) * 0.24
+	var floor_scale: float = 1.0 + float(floor_num - 1) * 0.28
 	var coop_scale: float = 1.0 + float(maxi(0, player_count - 1)) * 0.45
-	max_hp = roundf(float(d["hp"]) * sector_scale * coop_scale)
+	max_hp = roundf(float(d["hp"]) * floor_scale * coop_scale)
 	hp = max_hp
 	move_speed = float(d["speed"])
 	hover_height = float(d["hover"])
 	base_atk_cd = float(d["atk_cd"])
-	atk_cd = randf_range(0.6, base_atk_cd)
+	atk_cd = randf_range(0.5, base_atk_cd)
 	attack_damage = float(d["dmg"])
 	score_value = int(d["score"])
 	_base_body_color = d["body_color"]
@@ -87,10 +83,10 @@ func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 4
 	collision_mask = 1 | 4
-	_build_visual_rig()
+	_build_sculpted_demon_rig()
 
 
-func _build_visual_rig() -> void:
+func _build_sculpted_demon_rig() -> void:
 	var visual: Node3D = get_node_or_null("Visual")
 	if visual == null:
 		visual = Node3D.new()
@@ -100,73 +96,125 @@ func _build_visual_rig() -> void:
 	var d: Dictionary = ARCHETYPES.get(archetype, ARCHETYPES["imp"])
 	_body_mat = StandardMaterial3D.new()
 	_body_mat.albedo_color = d["body_color"]
-	_body_mat.roughness = 0.72
-	_body_mat.metallic = 0.25
+	_body_mat.roughness = 0.35 if archetype == "death_knight" else 0.62
+	_body_mat.metallic = 0.72 if archetype == "death_knight" else 0.14
+
+	var horn_mat := StandardMaterial3D.new()
+	horn_mat.albedo_color = Color(0.84, 0.78, 0.68)
+	horn_mat.roughness = 0.55
 
 	var glow_mat := StandardMaterial3D.new()
-	glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow_mat.albedo_color = d["glow_color"]
+	glow_mat.emission_enabled = true
+	glow_mat.emission = d["glow_color"]
+	glow_mat.emission_energy_multiplier = 3.8
 
-	if archetype == "drone":
-		var hull := MeshInstance3D.new()
+	if archetype == "cacodemon":
+		# Sculpted Floating Horned Eyeball Cacodemon!
+		var body := MeshInstance3D.new()
 		var sm := SphereMesh.new()
-		sm.radius = 0.52
-		sm.height = 1.04
-		sm.radial_segments = 8
-		sm.rings = 5
-		hull.mesh = sm
-		hull.material_override = _body_mat
-		hull.position = Vector3(0.0, 1.0, 0.0)
-		visual.add_child(hull)
+		sm.radius = 0.72
+		sm.height = 1.44
+		body.mesh = sm
+		body.material_override = _body_mat
+		body.position = Vector3(0.0, 1.0, 0.0)
+		visual.add_child(body)
 
 		var eye := MeshInstance3D.new()
-		var em := BoxMesh.new()
-		em.size = Vector3(0.45, 0.28, 0.22)
+		var em := SphereMesh.new()
+		em.radius = 0.28
+		em.height = 0.56
 		eye.mesh = em
 		eye.material_override = glow_mat
-		eye.position = Vector3(0.0, 1.0, -0.45)
+		eye.position = Vector3(0.0, 1.12, -0.60)
 		visual.add_child(eye)
+
+		# Crown of curved horns
+		for hx in [-0.45, 0.0, 0.45]:
+			var horn := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.02
+			cm.bottom_radius = 0.11
+			cm.height = 0.55
+			horn.mesh = cm
+			horn.material_override = horn_mat
+			horn.position = Vector3(hx, 1.72, 0.0)
+			horn.rotation_degrees.z = -hx * 45.0
+			visual.add_child(horn)
 	else:
-		# Chunky boomer-shooter humanoid/titan silhouette
+		# Sculpted Gothic Demon / Quake Shambler / Death Knight humanoid
 		var torso := MeshInstance3D.new()
-		var tm := BoxMesh.new()
-		tm.size = Vector3(0.86, 0.95, 0.55)
+		var tm := CapsuleMesh.new()
+		tm.radius = 0.44 if archetype == "shambler" else 0.36
+		tm.height = 1.15
 		torso.mesh = tm
 		torso.material_override = _body_mat
 		torso.position = Vector3(0.0, 1.15, 0.0)
 		visual.add_child(torso)
 
+		# Broad demon shoulders / pauldrons
+		for sx in [-0.50, 0.50]:
+			var sh := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.28 if archetype != "imp" else 0.20
+			sm.height = sm.radius * 2.0
+			sh.mesh = sm
+			sh.material_override = _body_mat
+			sh.position = Vector3(sx, 1.48, 0.0)
+			visual.add_child(sh)
+
+		# Skull / Helm
 		var head := MeshInstance3D.new()
-		var hm := BoxMesh.new()
-		hm.size = Vector3(0.50, 0.44, 0.48)
+		var hm := SphereMesh.new()
+		hm.radius = 0.28
+		hm.height = 0.56
 		head.mesh = hm
 		head.material_override = _body_mat
-		head.position = Vector3(0.0, 1.88, 0.0)
+		head.position = Vector3(0.0, 1.88, -0.04)
 		visual.add_child(head)
 
-		var visor := MeshInstance3D.new()
-		var vm := BoxMesh.new()
-		vm.size = Vector3(0.42, 0.14, 0.12)
-		visor.mesh = vm
-		visor.material_override = glow_mat
-		visor.position = Vector3(0.0, 1.90, -0.22)
-		visual.add_child(visor)
+		# Curved Demon Horns!
+		for hx in [-0.24, 0.24]:
+			var horn := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.02
+			cm.bottom_radius = 0.09
+			cm.height = 0.58 if (archetype == "boss" or archetype == "shambler") else 0.38
+			horn.mesh = cm
+			horn.material_override = horn_mat
+			horn.position = Vector3(hx, 2.18, 0.0)
+			horn.rotation_degrees.z = -hx * 95.0
+			visual.add_child(horn)
 
-		var core := MeshInstance3D.new()
-		var cm := BoxMesh.new()
-		cm.size = Vector3(0.32, 0.28, 0.12)
-		core.mesh = cm
-		core.material_override = glow_mat
-		core.position = Vector3(0.0, 1.18, -0.26)
-		visual.add_child(core)
+		# Glowing Eyes / Visor
+		var eye := MeshInstance3D.new()
+		var em := BoxMesh.new()
+		em.size = Vector3(0.38, 0.10, 0.14)
+		eye.mesh = em
+		eye.material_override = glow_mat
+		eye.position = Vector3(0.0, 1.92, -0.24)
+		visual.add_child(eye)
 
-		for side in [-0.24, 0.24]:
+		# Glowing Rune Greatsword for Death Knight!
+		if archetype == "death_knight" or archetype == "boss":
+			var blade := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.10, 1.45, 0.20)
+			blade.mesh = bm
+			blade.material_override = glow_mat
+			blade.position = Vector3(0.66, 1.35, -0.45)
+			blade.rotation_degrees.x = -35.0
+			visual.add_child(blade)
+
+		# Legs
+		for lx in [-0.22, 0.22]:
 			var leg := MeshInstance3D.new()
-			var lm := BoxMesh.new()
-			lm.size = Vector3(0.28, 0.70, 0.32)
+			var lm := CapsuleMesh.new()
+			lm.radius = 0.16
+			lm.height = 0.78
 			leg.mesh = lm
 			leg.material_override = _body_mat
-			leg.position = Vector3(side, 0.35, 0.0)
+			leg.position = Vector3(lx, 0.39, 0.0)
 			visual.add_child(leg)
 
 
@@ -191,30 +239,39 @@ func _physics_process(delta: float) -> void:
 	if target == null:
 		return
 
-	var slow_mult: float = 0.55 if chill_timer > 0.0 else 1.0
 	var to_target: Vector3 = target.global_position - global_position
 	var flat_to := Vector3(to_target.x, 0.0, to_target.z)
 	var dist: float = maxf(0.001, flat_to.length())
-	var dir: Vector3 = flat_to / dist
 
-	# Face target cleanly
+	# Room-based dungeon aggro! Demons hold their crypt room until spotted or shot.
+	if not aggroed:
+		if dist <= 18.0 and _has_los(target.global_position + Vector3.UP * 1.2):
+			aggroed = true
+		else:
+			if hover_height > 0.0:
+				var g_y: float = hover_height + sin(Time.get_ticks_msec() * 0.003 + global_position.x) * 0.25
+				velocity.y = (g_y - global_position.y) * 3.0
+				move_and_slide()
+			return
+
+	var slow_mult: float = 0.55 if chill_timer > 0.0 else 1.0
+	var dir: Vector3 = flat_to / dist
 	var target_yaw: float = atan2(-dir.x, -dir.z)
 	rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 9.0))
 
 	strafe_timer -= delta
 	if strafe_timer <= 0.0:
 		strafe_dir *= -1.0
-		strafe_timer = randf_range(1.0, 2.4)
+		strafe_timer = randf_range(1.0, 2.2)
 
-	var desired_dist: float = 2.0 if archetype == "brute" else (5.5 if archetype == "imp" else 10.5)
+	var desired_dist: float = 3.0 if archetype == "shambler" else (6.0 if archetype == "imp" else 10.0)
 	var move_vec := Vector3.ZERO
 	if dist > desired_dist:
 		move_vec += dir
-	elif dist < desired_dist * 0.65 and archetype != "brute":
-		move_vec -= dir * 0.6
-	if archetype != "brute":
-		var right := Vector3(-dir.z, 0.0, dir.x)
-		move_vec += right * strafe_dir * 0.65
+	elif dist < desired_dist * 0.6 and archetype != "shambler":
+		move_vec -= dir * 0.55
+	var right := Vector3(-dir.z, 0.0, dir.x)
+	move_vec += right * strafe_dir * 0.55
 
 	if move_vec.length_squared() > 0.01:
 		move_vec = move_vec.normalized() * move_speed * slow_mult
@@ -234,68 +291,85 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# SOLAR VOID RING-OUT!! Instant 3x score kill when knocked through shattered floor tiles!
-	if global_position.y < -5.5:
-		trigger_ring_out()
-		return
-
-	# Attacks
+	# Signature Quake / DOOM Demon Attacks!
 	atk_cd -= delta * slow_mult
-	if atk_cd <= 0.0:
-		if archetype == "brute" and dist < 2.8:
-			atk_cd = base_atk_cd
-			if target.has_method("apply_damage"):
-				target.call("apply_damage", attack_damage)
-		elif dist < 28.0:
-			atk_cd = base_atk_cd * randf_range(0.85, 1.15)
-			_fire_at(target.global_position + Vector3(0.0, 1.1, 0.0))
+	if atk_cd <= 0.0 and dist < 24.0 and _has_los(target.global_position + Vector3.UP * 1.1):
+		atk_cd = base_atk_cd * randf_range(0.85, 1.15)
+		if archetype == "shambler":
+			# Classic Quake Shambler: Leap lunge + Blue Chain-Lightning Zap!
+			if dist < 9.0:
+				knockback_vel += dir * 9.5
+				if is_on_floor():
+					velocity.y = 6.5
+			_fire_shambler_lightning(target)
+		elif archetype == "death_knight" or archetype == "boss":
+			# Classic Quake Death Knight sweeping 5-bolt hellfire fan!
+			_fire_hellbolt_fan(target.global_position + Vector3(0.0, 1.1, 0.0), 5 if archetype == "boss" else 4)
+		else:
+			_fire_single_orb(target.global_position + Vector3(0.0, 1.1, 0.0))
 
 
-func apply_external_pull(vec: Vector3) -> void:
-	knockback_vel += vec
+func _has_los(target_pos: Vector3) -> bool:
+	if get_world_3d() == null:
+		return true
+	var origin: Vector3 = global_position + Vector3(0.0, 1.4, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(origin, target_pos, 1)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty()
 
 
-func trigger_ring_out() -> void:
-	if _dead:
-		return
-	_dead = true
-	AudioSynth.play("kill", 0.02, 2.0)
-	RunState.trigger_callout("RING-OUT!! +3x STYLE")
-	RunState.register_kill(score_value * 3, archetype == "boss")
-	died.emit(self, is_boss_tier, score_value * 3)
-	queue_free()
+func _fire_shambler_lightning(target: Node3D) -> void:
+	var origin: Vector3 = global_position + Vector3(0.0, 1.8 * scale.y, 0.0)
+	var hit_pt: Vector3 = target.global_position + Vector3(0.0, 1.1, 0.0)
+	var mid: Vector3 = (origin + hit_pt) * 0.5 + Vector3(randf_range(-0.6, 0.6), randf_range(-0.3, 0.6), randf_range(-0.6, 0.6))
+	if get_parent():
+		HitBeam3D.spawn(get_parent(), origin, mid, Color(0.28, 0.80, 1.0), 0.07, 0.24)
+		HitBeam3D.spawn(get_parent(), mid, hit_pt, Color(0.85, 0.96, 1.0), 0.05, 0.24)
+	AudioSynth.play("lightning", 0.08, -2.0)
+	if target.has_method("apply_damage"):
+		target.call("apply_damage", attack_damage * 0.75)
 
 
-func _fire_at(aim_pos: Vector3) -> void:
+func _fire_hellbolt_fan(aim_pos: Vector3, count: int) -> void:
 	var origin: Vector3 = global_position + Vector3(0.0, 1.3 * scale.y, 0.0)
 	var base_dir: Vector3 = (aim_pos - origin).normalized()
-	var shots: int = 3 if archetype == "boss" else (2 if archetype == "dreadnought" else 1)
-	var speed: float = 22.0 if (archetype == "drone" or archetype == "stalker") else (16.5 if archetype == "boss" else 15.0)
-	var col: Color = Color(0.22, 0.85, 0.98) if archetype == "stalker" else (Color(0.96, 0.24, 0.36) if archetype == "drone" else Color(0.98, 0.45, 0.09))
-
-	for s in range(shots):
-		var yaw_off: float = float(s - 1) * 0.18 if shots == 3 else (float(s * 2 - 1) * 0.10 if shots == 2 else randf_range(-0.04, 0.04))
-		var shot_dir: Vector3 = base_dir.rotated(Vector3.UP, yaw_off)
+	for s in range(count):
+		var spread: float = (float(s) - float(count - 1) * 0.5) * 0.14
+		var shot_dir: Vector3 = base_dir.rotated(Vector3.UP, spread)
 		var proj := Projectile3D.new()
 		proj.is_player_owned = false
 		proj.damage = attack_damage
-		proj.projectile_color = col
-		proj.radius = 0.32 if is_boss_tier else 0.22
-		proj.velocity = shot_dir * speed
+		proj.projectile_color = Color(1.0, 0.36, 0.10)
+		proj.radius = 0.24
+		proj.velocity = shot_dir * 16.0
 		get_parent().add_child(proj)
 		proj.global_position = origin + shot_dir * 0.7
 
 
-func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_peer: int = 1, can_trigger_chill: bool = true, skip_tether: bool = false) -> bool:
+func _fire_single_orb(aim_pos: Vector3) -> void:
+	var origin: Vector3 = global_position + Vector3(0.0, 1.2 * scale.y, 0.0)
+	var dir: Vector3 = (aim_pos - origin).normalized()
+	var proj := Projectile3D.new()
+	proj.is_player_owned = false
+	proj.damage = attack_damage
+	proj.projectile_color = Color(0.32, 0.96, 0.42) if archetype == "cacodemon" else Color(1.0, 0.48, 0.10)
+	proj.radius = 0.28 if archetype == "cacodemon" else 0.22
+	proj.velocity = dir * 15.5
+	get_parent().add_child(proj)
+	proj.global_position = origin + dir * 0.7
+
+
+func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_peer: int = 1, can_trigger_chill: bool = true) -> bool:
 	if _dead:
 		return false
+	aggroed = true
 	var mods: Dictionary = RunState.mods
 	var final_dmg: float = amount
 	var exec_b: float = float(mods.get("execute_bonus", 0.0))
 	if exec_b > 0.0 and (hp / maxf(1.0, max_hp)) <= 0.45:
 		final_dmg *= (1.0 + exec_b)
 	var boss_b: float = float(mods.get("boss_hunter_bonus", 0.0))
-	if boss_b > 0.0 and (archetype == "brute" or is_boss_tier):
+	if boss_b > 0.0 and (archetype == "shambler" or is_boss_tier):
 		final_dmg *= (1.0 + boss_b)
 
 	hp -= final_dmg
@@ -307,17 +381,11 @@ func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_pee
 	if can_trigger_chill and int(mods.get("cryo_level", 0)) > 0:
 		chill_timer = 2.5 + float(mods["cryo_level"]) * 0.6
 
-	# Propagate 60% shared damage along any active Plasma Tether!
-	if not skip_tether:
-		for link in get_tree().get_nodes_in_group("tether_links"):
-			if is_instance_valid(link) and link.has_method("propagate_damage"):
-				link.call("propagate_damage", self, final_dmg, attacker_peer)
-
 	if get_parent():
 		var is_heavy: bool = final_dmg >= 75.0
 		var num_col: Color = Color(1.0, 0.78, 0.16) if is_heavy else (Color(0.42, 0.92, 1.0) if chill_timer > 0.0 else Color(0.98, 0.96, 0.92))
 		DamageNumber3D.spawn(get_parent(), global_position + Vector3(0.0, 2.0 * scale.y, 0.0), final_dmg, is_heavy, num_col)
-		GibBurst3D.spawn(get_parent(), global_position + Vector3(0.0, 1.1 * scale.y, 0.0), 4, _base_body_color, Color(0.98, 0.62, 0.10), 6.0, 0.14)
+		GibBurst3D.spawn(get_parent(), global_position + Vector3(0.0, 1.1 * scale.y, 0.0), 4, _base_body_color, Color(0.98, 0.42, 0.10), 6.0, 0.14)
 
 	if is_boss_tier:
 		boss_hp_changed.emit(maxf(0.0, hp), max_hp)
@@ -326,7 +394,7 @@ func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_pee
 		_dead = true
 		AudioSynth.play("kill")
 		if get_parent():
-			var gib_count: int = 18 if is_boss_tier else 10
+			var gib_count: int = 20 if is_boss_tier else 10
 			GibBurst3D.spawn(get_parent(), global_position + Vector3(0.0, 1.1 * scale.y, 0.0), gib_count, _base_body_color, Color(0.98, 0.35, 0.08), 10.5, 0.24 if is_boss_tier else 0.19)
 		RunState.register_kill(score_value, archetype == "boss")
 		_maybe_pyroclasm_burst(attacker_peer)
@@ -353,7 +421,7 @@ func _maybe_pyroclasm_burst(attacker_peer: int) -> void:
 
 
 func _maybe_drop_pickup() -> void:
-	if archetype == "brute" or archetype == "boss" or randf() < 0.24:
+	if archetype == "shambler" or archetype == "boss" or randf() < 0.25:
 		var pk := Pickup3D.new()
 		pk.pickup_type = "health" if randf() < 0.65 else "armor"
 		get_parent().add_child(pk)

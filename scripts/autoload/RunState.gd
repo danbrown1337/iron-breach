@@ -20,7 +20,7 @@ var kills: int = 0
 var bosses_slain: int = 0
 var combo: int = 0
 var combo_timer: float = 0.0
-var retro_shader_enabled: bool = true
+var retro_shader_enabled: bool = false
 var screen_shake_enabled: bool = true
 var gyro_aim_enabled: bool = false
 var mouse_sensitivity: float = 0.0024
@@ -40,7 +40,7 @@ func _load_user_settings() -> void:
 	var s: Dictionary = SaveManager.get_settings()
 	base_fov = float(s.get("fov", 95.0))
 	mouse_sensitivity = float(s.get("sensitivity", 0.0024))
-	retro_shader_enabled = bool(s.get("retro_shader", true))
+	retro_shader_enabled = bool(s.get("retro_shader", false))
 	screen_shake_enabled = bool(s.get("screen_shake", true))
 	gyro_aim_enabled = bool(s.get("gyro_aim", false))
 

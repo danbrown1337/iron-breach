@@ -1,6 +1,7 @@
 extends Node3D
-## Root Game Orchestrator connecting MainMenu, ArmoryUI, SettingsUI, RunSummaryUI, SteamNet lobbies,
-## ArenaGenerator, WaveDirector, networked PlayerControllers, GameHUD, RelicDraftUI, Music, and Retro Post-Pass.
+## Root Game Orchestrator for IRON BREACH — Modern PBR Gothic-Demon Dungeon Crawler FPS.
+## Connects Multi-Room Procedural Dungeons, Puzzles (Rune Seals, Soul Cores, Secret Walls),
+## Physical Relic Shrines, Descent Portals, Steam P2P/LAN Co-op, Armory, Settings, and Music.
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
 
@@ -23,7 +24,10 @@ func _ready() -> void:
 	wave_director.setup(arena_gen, combat_root)
 	wave_director.wave_status_changed.connect(game_hud.update_hostiles)
 	wave_director.boss_status_changed.connect(game_hud.update_boss)
-	wave_director.sector_cleared.connect(_on_sector_cleared)
+
+	arena_gen.puzzle_objective_changed.connect(game_hud.update_objective)
+	arena_gen.relic_altar_claimed.connect(_on_relic_altar_claimed)
+	arena_gen.descend_requested.connect(_on_descend_requested)
 
 	main_menu.solo_requested.connect(func() -> void: _start_solo(false))
 	main_menu.daily_requested.connect(func() -> void: _start_solo(true))
@@ -120,7 +124,7 @@ func _rpc_begin_run(roster: Dictionary, daily_mode: bool = false) -> void:
 		var pid: int = int(pid_key)
 		var p_info: Dictionary = roster[pid_key]
 		var spawn_pos: Vector3 = spawns[idx % spawns.size()]
-		_spawn_player(pid, str(p_info.get("name", "VANGUARD")), spawn_pos)
+		_spawn_player(pid, str(p_info.get("name", "SLAYER")), spawn_pos)
 		idx += 1
 
 	AudioSynth.set_music_playing(true)
@@ -139,10 +143,8 @@ func _spawn_player(pid: int, p_name: String, pos: Vector3) -> PlayerController:
 	if p.is_multiplayer_authority():
 		_local_player = p
 		p.stats_changed.connect(game_hud.update_vitals)
+		p.interact_prompt_changed.connect(game_hud.update_interact_prompt)
 		p.weapon_rig.weapon_switched.connect(game_hud.update_weapon)
-		p.weapon_rig.drum_updated.connect(game_hud.update_drum)
-		relic_draft_ui.set_weapon_rig(p.weapon_rig)
-		game_hud.update_drum(p.weapon_rig.chambers, p.weapon_rig.current_weapon)
 		p.hitmarker_flash.connect(game_hud.flash_hitmarker)
 		p.hurt_flash.connect(func() -> void:
 			game_hud.flash_screen(Color(0.88, 0.14, 0.14), 0.36)
@@ -153,37 +155,36 @@ func _spawn_player(pid: int, p_name: String, pos: Vector3) -> PlayerController:
 	return p
 
 
-func _on_sector_cleared(sector_num: int, choices: Array[Dictionary]) -> void:
-	_rpc_open_draft.rpc(sector_num, choices)
-
-
-@rpc("authority", "call_local", "reliable")
-func _rpc_open_draft(sector_num: int, choices: Array[Dictionary]) -> void:
-	if _local_player and not _local_player.is_dead:
-		var heal_amt: float = 25.0 + float(SaveManager.get_meta_bonuses().get("sector_heal_bonus", 0.0))
-		_local_player.heal(heal_amt)
-	AudioSynth.play("pickup")
-	relic_draft_ui.open_draft(sector_num, choices)
+func _on_relic_altar_claimed(altar: RelicAltar3D) -> void:
+	var title: String = "SECRET MYTHIC RELIC SHRINE — CHOOSE 1" if altar.is_secret_mythic else "ANCIENT RELIC ALTAR — CHOOSE 1"
+	var choices: Array[Dictionary] = RelicDB.roll_draft(3, RunState.run_rng)
+	relic_draft_ui.open_draft(title, choices)
 
 
 func _on_relic_picked(relic_id: String) -> void:
 	RunState.add_relic(relic_id)
 	AudioSynth.play("pickup")
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func _on_descend_requested() -> void:
 	if SteamNet.is_host():
-		_rpc_advance_sector.rpc(RunState.sector + 1)
-	else:
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		_rpc_descend_floor.rpc(RunState.sector + 1)
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_advance_sector(next_sector: int) -> void:
-	var info: Dictionary = wave_director.start_sector(next_sector)
+func _rpc_descend_floor(next_floor: int) -> void:
+	if _local_player and not _local_player.is_dead:
+		var heal_amt: float = 30.0 + float(SaveManager.get_meta_bonuses().get("sector_heal_bonus", 0.0))
+		_local_player.heal(heal_amt)
+	var info: Dictionary = wave_director.start_sector(next_floor)
 	var spawns: Array[Vector3] = info["player_spawns"]
 	var idx: int = 0
 	for p in _players_by_id.values():
 		if is_instance_valid(p) and p is PlayerController:
 			if p.is_downed:
 				p._rpc_complete_revive.rpc()
+			p.carried_core = null
 			p.global_position = spawns[idx % spawns.size()]
 			p.velocity = Vector3.ZERO
 			idx += 1

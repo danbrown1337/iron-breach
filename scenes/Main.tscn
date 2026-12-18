@@ -13,7 +13,7 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_retro"]
 shader = ExtResource("4_shader")
-shader_parameter/enabled = true
+shader_parameter/enabled = false
 shader_parameter/pixel_scale = 2.0
 shader_parameter/color_levels = 28.0
 shader_parameter/dither_strength = 0.35
@@ -22,7 +22,7 @@ shader_parameter/dither_strength = 0.35
 script = ExtResource("1_main")
 
 [node name="PreviewCam" type="Camera3D" parent="."]
-transform = Transform3D(0.92, -0.14, 0.36, 0, 0.93, 0.36, -0.39, -0.33, 0.86, 12, 8.5, 16)
+transform = Transform3D(1, 0, 0, 0, 0.96, 0.28, 0, -0.28, 0.96, 0, 4.8, 9.5)
 current = true
 fov = 75.0
 

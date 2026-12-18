@@ -98,7 +98,7 @@ func _default_data() -> Dictionary:
 			"sensitivity": 0.0024,
 			"sfx_volume": 0.85,
 			"music_volume": 0.55,
-			"retro_shader": true,
+			"retro_shader": false,
 			"screen_shake": true,
 			"gyro_aim": false,
 		},

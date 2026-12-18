@@ -179,6 +179,12 @@ func detonate(radius_mult: float = 1.0) -> void:
 			if e.has_method("apply_damage"):
 				e.call("apply_damage", damage * falloff, knock, shooter_peer_id, true)
 
+	# Rockets blast open Cracked Secret Walls in 1 shot!
+	for sw in get_tree().get_nodes_in_group("secret_walls"):
+		if is_instance_valid(sw) and sw is Node3D and (sw as Node3D).global_position.distance_to(global_position) <= r + 1.5:
+			if sw.has_method("apply_damage"):
+				sw.call("apply_damage", damage, Vector3.ZERO, shooter_peer_id, false)
+
 	# Cluster Warheads Relic
 	var cluster_lvl: int = int(mods.get("cluster_rockets", 0))
 	if is_rocket and not is_cluster_child and cluster_lvl > 0 and get_parent():
