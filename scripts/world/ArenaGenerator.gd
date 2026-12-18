@@ -1,57 +1,60 @@
 class_name ArenaGenerator
 extends Node3D
-## Procedural Neo-Retro Brutalist 3D Arena Builder.
-## Generates crisp nearest-neighbor pixel-art industrial textures, static colliders,
-## pillars, cover blocks, glowing reactor beacons, jump pads, and spawn anchors.
+## SOLAR-BRUTALIST MONOLITH CATHEDRAL ARENA GENERATOR
+## Stark sunlit alabaster-white monolith architecture + matte-obsidian pillars + solar-gold trim
+## floating above a blinding golden Solar Void, with DESTRUCTIBLE ShatterTile3D floor panels!
 
 const ARENA_THEMES: Array[Dictionary] = [
 	{
-		"name": "FOUNDRY GRID",
-		"wall_base": Color(0.24, 0.25, 0.28),
-		"wall_accent": Color(0.85, 0.47, 0.04),
-		"floor_base": Color(0.15, 0.13, 0.12),
-		"ambient": Color(0.22, 0.19, 0.17),
-		"fog": Color(0.08, 0.07, 0.07),
+		"name": "SOLAR SANCTUM",
+		"wall_base": Color(0.90, 0.88, 0.84),   # Stark sunlit alabaster monolith
+		"pillar_base": Color(0.10, 0.10, 0.12), # Matte obsidian contrast pillars
+		"wall_accent": Color(0.96, 0.72, 0.14), # Molten solar gold trim
+		"tile_base": Color(0.84, 0.82, 0.78),
+		"sky_color": Color(0.96, 0.82, 0.48),   # Bright golden solar horizon
+		"ambient": Color(0.62, 0.56, 0.48),
 		"pillars": [
-			Vector3(-9, 0, -9), Vector3(9, 0, -9), Vector3(-9, 0, 9), Vector3(9, 0, 9),
-			Vector3(-4, 0, -4), Vector3(4, 0, -4), Vector3(-4, 0, 4), Vector3(4, 0, 4),
+			Vector3(-10, 0, -10), Vector3(10, 0, -10), Vector3(-10, 0, 10), Vector3(10, 0, 10),
+			Vector3(-5, 0, -5), Vector3(5, 0, -5), Vector3(-5, 0, 5), Vector3(5, 0, 5),
 		],
-		"jump_pads": [Vector3(-14, 0, 0), Vector3(14, 0, 0)],
+		"jump_pads": [Vector3(-15, 0, 0), Vector3(15, 0, 0)],
 	},
 	{
-		"name": "REACTOR CORE",
-		"wall_base": Color(0.18, 0.22, 0.27),
-		"wall_accent": Color(0.22, 0.74, 0.97),
-		"floor_base": Color(0.11, 0.14, 0.17),
-		"ambient": Color(0.15, 0.22, 0.28),
-		"fog": Color(0.06, 0.09, 0.12),
+		"name": "OBSIDIAN ATRIUM",
+		"wall_base": Color(0.86, 0.88, 0.90),   # Cool alabaster marble
+		"pillar_base": Color(0.08, 0.10, 0.14),
+		"wall_accent": Color(0.18, 0.86, 0.98), # High-voltage kinetic cyan
+		"tile_base": Color(0.78, 0.82, 0.86),
+		"sky_color": Color(0.78, 0.90, 0.96),
+		"ambient": Color(0.55, 0.62, 0.68),
 		"pillars": [
-			Vector3(-11, 0, 0), Vector3(11, 0, 0), Vector3(0, 0, -11), Vector3(0, 0, 11),
-			Vector3(-6, 0, -6), Vector3(6, 0, -6), Vector3(-6, 0, 6), Vector3(6, 0, 6),
+			Vector3(-12, 0, 0), Vector3(12, 0, 0), Vector3(0, 0, -12), Vector3(0, 0, 12),
+			Vector3(-7, 0, -7), Vector3(7, 0, -7), Vector3(-7, 0, 7), Vector3(7, 0, 7),
 		],
-		"jump_pads": [Vector3(0, 0, 0), Vector3(-13, 0, -13), Vector3(13, 0, 13)],
+		"jump_pads": [Vector3(0, 0, 0), Vector3(-14, 0, -14), Vector3(14, 0, 14)],
 	},
 	{
-		"name": "OBSIDIAN VAULT",
-		"wall_base": Color(0.19, 0.13, 0.13),
-		"wall_accent": Color(0.86, 0.15, 0.15),
-		"floor_base": Color(0.14, 0.09, 0.09),
-		"ambient": Color(0.26, 0.13, 0.12),
-		"fog": Color(0.10, 0.05, 0.05),
+		"name": "CRIMSON SPIRE",
+		"wall_base": Color(0.92, 0.86, 0.82),   # Sun-bleached bone cathedral
+		"pillar_base": Color(0.14, 0.08, 0.09),
+		"wall_accent": Color(0.92, 0.18, 0.20), # Blood vermilion monolith
+		"tile_base": Color(0.84, 0.78, 0.75),
+		"sky_color": Color(0.96, 0.66, 0.44),
+		"ambient": Color(0.64, 0.48, 0.44),
 		"pillars": [
 			Vector3(-10, 0, -6), Vector3(10, 0, -6), Vector3(-10, 0, 6), Vector3(10, 0, 6),
-			Vector3(0, 0, -12), Vector3(0, 0, 12), Vector3(-5, 0, 0), Vector3(5, 0, 0),
+			Vector3(0, 0, -13), Vector3(0, 0, 13), Vector3(-6, 0, 0), Vector3(6, 0, 0),
 		],
-		"jump_pads": [Vector3(0, 0, -6.5), Vector3(0, 0, 6.5)],
+		"jump_pads": [Vector3(0, 0, -7.0), Vector3(0, 0, 7.0)],
 	},
 ]
 
 const HALF_SIZE: float = 20.0
-const WALL_HEIGHT: float = 9.0
+const WALL_HEIGHT: float = 11.0
 
 var player_spawns: Array[Vector3] = []
 var enemy_spawns: Array[Vector3] = []
-var current_arena_name: String = "FOUNDRY GRID"
+var current_arena_name: String = "SOLAR SANCTUM"
 
 
 func build_sector(sector_num: int) -> Dictionary:
@@ -61,26 +64,48 @@ func build_sector(sector_num: int) -> Dictionary:
 	var theme: Dictionary = ARENA_THEMES[(sector_num - 1) % ARENA_THEMES.size()]
 	current_arena_name = str(theme["name"])
 
-	var wall_mat: StandardMaterial3D = _make_retro_wall_material(theme["wall_base"], theme["wall_accent"])
-	var floor_mat: StandardMaterial3D = _make_retro_floor_material(theme["floor_base"])
+	var wall_mat: StandardMaterial3D = _make_monolith_material(theme["wall_base"], theme["wall_accent"])
+	var pillar_mat: StandardMaterial3D = _make_monolith_material(theme["pillar_base"], theme["wall_accent"])
+	var rim_mat: StandardMaterial3D = _make_floor_rim_material(theme["tile_base"])
 
-	# Floor slab
-	_add_static_box(Vector3(0.0, -0.5, 0.0), Vector3(HALF_SIZE * 2.0 + 2.0, 1.0, HALF_SIZE * 2.0 + 2.0), floor_mat)
+	# Outer solid perimeter walkways (safe border around the shatterable center abyss!)
+	_add_static_box(Vector3(0.0, -0.5, -16.0), Vector3(42.0, 1.0, 10.0), rim_mat)
+	_add_static_box(Vector3(0.0, -0.5,  16.0), Vector3(42.0, 1.0, 10.0), rim_mat)
+	_add_static_box(Vector3(-16.0, -0.5, 0.0), Vector3(10.0, 1.0, 22.0), rim_mat)
+	_add_static_box(Vector3( 16.0, -0.5, 0.0), Vector3(10.0, 1.0, 22.0), rim_mat)
 
-	# Perimeter walls
-	_add_static_box(Vector3(0.0, WALL_HEIGHT * 0.5, -HALF_SIZE), Vector3(HALF_SIZE * 2.0, WALL_HEIGHT, 1.5), wall_mat)
-	_add_static_box(Vector3(0.0, WALL_HEIGHT * 0.5, HALF_SIZE), Vector3(HALF_SIZE * 2.0, WALL_HEIGHT, 1.5), wall_mat)
-	_add_static_box(Vector3(-HALF_SIZE, WALL_HEIGHT * 0.5, 0.0), Vector3(1.5, WALL_HEIGHT, HALF_SIZE * 2.0), wall_mat)
-	_add_static_box(Vector3(HALF_SIZE, WALL_HEIGHT * 0.5, 0.0), Vector3(1.5, WALL_HEIGHT, HALF_SIZE * 2.0), wall_mat)
+	# Center 5x5 Grid of DESTRUCTIBLE ShatterTile3D Floor Panels over the Solar Void!
+	var tile_sz: float = 4.4
+	for gx in range(-2, 3):
+		for gz in range(-2, 3):
+			var tile := ShatterTile3D.new()
+			add_child(tile)
+			tile.global_position = Vector3(float(gx) * tile_sz, -0.5, float(gz) * tile_sz)
+			var checker: Color = (theme["tile_base"] as Color).darkened(0.08 if ((gx + gz) % 2 == 0) else 0.0)
+			tile.setup_tile(tile_sz, checker)
 
-	# Brutalist Arena Pillars + Elevated Combat Blocks
+	# Glowing Solar Void plane far below shattered tiles
+	var void_plane := MeshInstance3D.new()
+	var vm := PlaneMesh.new()
+	vm.size = Vector2(90.0, 90.0)
+	var vmat := StandardMaterial3D.new()
+	vmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	vmat.albedo_color = theme["sky_color"]
+	void_plane.mesh = vm
+	void_plane.material_override = vmat
+	void_plane.position = Vector3(0.0, -14.0, 0.0)
+	add_child(void_plane)
+
+	# Perimeter Sunlit Cathedral Walls (with dramatic open arch cutouts above!)
+	_add_static_box(Vector3(0.0, 3.2, -HALF_SIZE), Vector3(HALF_SIZE * 2.0, 6.4, 1.5), wall_mat)
+	_add_static_box(Vector3(0.0, 3.2,  HALF_SIZE), Vector3(HALF_SIZE * 2.0, 6.4, 1.5), wall_mat)
+	_add_static_box(Vector3(-HALF_SIZE, 3.2, 0.0), Vector3(1.5, 6.4, HALF_SIZE * 2.0), wall_mat)
+	_add_static_box(Vector3( HALF_SIZE, 3.2, 0.0), Vector3(1.5, 6.4, HALF_SIZE * 2.0), wall_mat)
+
+	# Matte-Obsidian Monolith Pillars (soaring contrast against alabaster & solar sky!)
 	for p_pos in theme["pillars"]:
 		var pv: Vector3 = p_pos
-		_add_static_box(Vector3(pv.x, 3.2, pv.z), Vector3(2.8, 6.4, 2.8), wall_mat)
-
-	# Low cover walls for sightline breaks
-	_add_static_box(Vector3(-12.5, 1.2, 8.5), Vector3(4.5, 2.4, 1.2), wall_mat)
-	_add_static_box(Vector3(12.5, 1.2, -8.5), Vector3(4.5, 2.4, 1.2), wall_mat)
+		_add_static_box(Vector3(pv.x, 4.5, pv.z), Vector3(2.4, 9.0, 2.4), pillar_mat)
 
 	# Jump Pads
 	for jp_pos in theme["jump_pads"]:
@@ -88,69 +113,54 @@ func build_sector(sector_num: int) -> Dictionary:
 		add_child(pad)
 		pad.global_position = jp_pos
 
-	# Biome 2 & 3 Dynamic Environmental Hazards
+	# Biome 2 & 3 Dynamic Hazards
 	var biome_idx: int = (sector_num - 1) % ARENA_THEMES.size()
-	if biome_idx == 1: # REACTOR CORE -> Sweeping Laser Grid
+	if biome_idx == 1:
 		var laser := ArenaHazard3D.new()
 		laser.hazard_mode = "laser_grid"
 		laser.speed = 1.1
 		add_child(laser)
 		laser.global_position = Vector3(0.0, 1.05, 0.0)
-	elif biome_idx == 2: # OBSIDIAN VAULT -> Twin Patrolling Molten Pylons
-		var p_north := ArenaHazard3D.new()
-		p_north.hazard_mode = "moving_pylon"
-		p_north.patrol_axis = Vector3(1.0, 0.0, 0.0)
-		p_north.patrol_range = 10.5
-		p_north.speed = 1.25
-		add_child(p_north)
-		p_north.global_position = Vector3(0.0, 2.2, -9.0)
+	elif biome_idx == 2:
+		for z_off in [-9.0, 9.0]:
+			var pylon := ArenaHazard3D.new()
+			pylon.hazard_mode = "moving_pylon"
+			pylon.patrol_axis = Vector3(1.0 if z_off < 0.0 else -1.0, 0.0, 0.0)
+			pylon.patrol_range = 10.5
+			pylon.speed = 1.25
+			add_child(pylon)
+			pylon.global_position = Vector3(0.0, 2.2, z_off)
 
-		var p_south := ArenaHazard3D.new()
-		p_south.hazard_mode = "moving_pylon"
-		p_south.patrol_axis = Vector3(-1.0, 0.0, 0.0)
-		p_south.patrol_range = 10.5
-		p_south.speed = 1.25
-		add_child(p_south)
-		p_south.global_position = Vector3(0.0, 2.2, 9.0)
-
-	# Arena Pickups (Quad Overdrive + Health + Armor)
+	# Pickups
 	_spawn_pickup("quad", Vector3(0.0, 0.9, -2.5))
 	_spawn_pickup("health", Vector3(-15.0, 0.9, 14.0))
 	_spawn_pickup("armor", Vector3(15.0, 0.9, -14.0))
 
-	# Environment & Atmospheric Lighting
+	# High-Contrast Sunlit Solar Environment (ZERO dark grey cave lighting!)
 	var env_node := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = theme["fog"]
+	env.background_color = theme["sky_color"]
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = theme["ambient"]
-	env.ambient_light_energy = 1.1
+	env.ambient_light_energy = 1.25
 	env.fog_enabled = true
-	env.fog_light_color = theme["fog"]
-	env.fog_density = 0.018
+	env.fog_light_color = theme["sky_color"]
+	env.fog_density = 0.008
 	env_node.environment = env
 	add_child(env_node)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52.0, 35.0, 0.0)
-	sun.light_color = Color(1.0, 0.92, 0.84)
-	sun.light_energy = 1.25
+	sun.rotation_degrees = Vector3(-48.0, 38.0, 0.0)
+	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.light_energy = 1.65
 	add_child(sun)
 
-	for corner in [Vector3(-14, 6, -14), Vector3(14, 6, -14), Vector3(-14, 6, 14), Vector3(14, 6, 14)]:
-		var ol := OmniLight3D.new()
-		ol.position = corner
-		ol.light_color = theme["wall_accent"]
-		ol.light_energy = 2.6
-		ol.omni_range = 18.0
-		add_child(ol)
-
 	player_spawns = [
-		Vector3(0.0, 1.2, 15.5),
-		Vector3(-2.5, 1.2, 15.5),
-		Vector3(2.5, 1.2, 15.5),
-		Vector3(0.0, 1.2, 13.5),
+		Vector3(0.0, 1.2, 16.0),
+		Vector3(-2.5, 1.2, 16.0),
+		Vector3(2.5, 1.2, 16.0),
+		Vector3(0.0, 1.2, 14.0),
 	]
 	enemy_spawns = [
 		Vector3(-15.5, 1.0, -15.5),
@@ -183,7 +193,6 @@ func _add_static_box(pos: Vector3, sz: Vector3, mat: Material) -> void:
 	mi.mesh = bm
 	mi.material_override = mat
 	body.add_child(mi)
-
 	add_child(body)
 
 
@@ -194,46 +203,40 @@ func _spawn_pickup(kind: String, pos: Vector3) -> void:
 	pk.global_position = pos
 
 
-func _make_retro_wall_material(base_col: Color, accent_col: Color) -> StandardMaterial3D:
+func _make_monolith_material(base_col: Color, accent_col: Color) -> StandardMaterial3D:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	for y in range(64):
 		for x in range(64):
 			var c: Color = base_col
-			# Chunky concrete panel grid + noise grit
-			var grit: float = (((x * 37 + y * 91) % 19) - 9) * 0.004
-			c = Color(clampf(c.r + grit, 0.0, 1.0), clampf(c.g + grit, 0.0, 1.0), clampf(c.b + grit, 0.0, 1.0))
-			if x == 0 or y == 0 or y == 32 or (y < 32 and x == 32):
-				c = c.darkened(0.45)
-			# Hazard caution band near base
-			if y >= 52:
-				var stripe: bool = (((x + y) / 8) % 2) == 0
-				c = accent_col if stripe else Color(0.08, 0.08, 0.09)
+			if x == 0 or y == 0 or y == 32:
+				c = c.darkened(0.22)
+			# Crisp geometric solar-gold inlay strip near top & bottom
+			if y == 56 or y == 57 or y == 58:
+				c = accent_col
 			img.set_pixel(x, y, c)
 	var tex := ImageTexture.create_from_image(img)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = tex
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3(0.25, 0.25, 0.25)
-	mat.roughness = 0.85
+	mat.uv1_scale = Vector3(0.22, 0.22, 0.22)
+	mat.roughness = 0.72
 	return mat
 
 
-func _make_retro_floor_material(base_col: Color) -> StandardMaterial3D:
+func _make_floor_rim_material(base_col: Color) -> StandardMaterial3D:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	for y in range(64):
 		for x in range(64):
 			var c: Color = base_col
 			if (x % 32 == 0) or (y % 32 == 0):
-				c = c.darkened(0.35)
-			elif ((x + y) % 16) == 0:
-				c = c.lightened(0.06)
+				c = c.darkened(0.20)
 			img.set_pixel(x, y, c)
 	var tex := ImageTexture.create_from_image(img)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = tex
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3(0.35, 0.35, 0.35)
-	mat.roughness = 0.92
+	mat.uv1_scale = Vector3(0.32, 0.32, 0.32)
+	mat.roughness = 0.80
 	return mat

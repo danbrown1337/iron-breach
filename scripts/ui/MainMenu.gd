@@ -151,9 +151,9 @@ func _build_ui() -> void:
 
 	_status_label = Label.new()
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_label.add_theme_color_override("font_color", Color(0.75, 0.72, 0.68))
+	_status_label.add_theme_color_override("font_color", Color(0.82, 0.78, 0.70))
 	_status_label.add_theme_font_size_override("font_size", 12)
-	_status_label.text = "WASD Move • LMB Fire • RMB Alt-Fire • Shift Dash • Space Jump • 1-4 Weapons"
+	_status_label.text = "LMB Fire & Revolve Chamber • RMB FAN THE HAMMER (6-Shot Combo) • F Parry Palm & Shove • Shift Dash"
 	vbox.add_child(_status_label)
 
 

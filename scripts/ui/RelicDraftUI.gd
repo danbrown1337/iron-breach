@@ -54,9 +54,64 @@ func _build_ui() -> void:
 	_cards_row.add_theme_constant_override("separation", 16)
 	vbox.add_child(_cards_row)
 
+	var drum_hdr := Label.new()
+	drum_hdr.text = "BREACH DRUM SEQUENCE (Click any 2 chambers to swap your RMB Fan-The-Hammer combo order):"
+	drum_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	drum_hdr.add_theme_font_size_override("font_size", 12)
+	drum_hdr.add_theme_color_override("font_color", Color(0.96, 0.78, 0.24))
+	vbox.add_child(drum_hdr)
+
+	_drum_row = HBoxContainer.new()
+	_drum_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_drum_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(_drum_row)
+
+
+var _drum_row: HBoxContainer
+var _active_rig: WeaponRig = null
+var _swap_first_idx: int = -1
+
+
+func set_weapon_rig(rig: WeaponRig) -> void:
+	_active_rig = rig
+
+
+func _refresh_drum_strip() -> void:
+	if _drum_row == null or _active_rig == null:
+		return
+	for c in _drum_row.get_children():
+		c.queue_free()
+	for i in range(_active_rig.chambers.size()):
+		var pid: String = _active_rig.chambers[i]
+		var def: Dictionary = WeaponRig.PAYLOADS.get(pid, WeaponRig.PAYLOADS["RAIL_LANCE"])
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(124, 44)
+		b.text = "#%d %s" % [i + 1, str(def["short"])]
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.24, 0.20, 0.10) if i == _swap_first_idx else Color(0.11, 0.11, 0.13)
+		st.border_color = Color(1.0, 0.9, 0.3) if i == _swap_first_idx else def["color"]
+		st.set_border_width_all(2)
+		st.set_corner_radius_all(5)
+		b.add_theme_stylebox_override("normal", st)
+		var slot_idx: int = i
+		b.pressed.connect(func() -> void:
+			if _swap_first_idx == -1:
+				_swap_first_idx = slot_idx
+			elif _swap_first_idx == slot_idx:
+				_swap_first_idx = -1
+			else:
+				_active_rig.swap_chambers(_swap_first_idx, slot_idx)
+				_swap_first_idx = -1
+				AudioSynth.play("pickup")
+			_refresh_drum_strip()
+		)
+		_drum_row.add_child(b)
+
 
 func open_draft(sector_num: int, choices: Array[Dictionary]) -> void:
 	_current_choices = choices
+	_swap_first_idx = -1
+	_refresh_drum_strip()
 	var med_heal: int = 25 + int(SaveManager.get_meta_bonuses().get("sector_heal_bonus", 0.0))
 	_header_label.text = "SECTOR %d CLEARED (+%d HP) — CHOOSE A COMBAT RELIC" % [sector_num, med_heal]
 

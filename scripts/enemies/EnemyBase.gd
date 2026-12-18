@@ -234,6 +234,11 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
+	# SOLAR VOID RING-OUT!! Instant 3x score kill when knocked through shattered floor tiles!
+	if global_position.y < -5.5:
+		trigger_ring_out()
+		return
+
 	# Attacks
 	atk_cd -= delta * slow_mult
 	if atk_cd <= 0.0:
@@ -244,6 +249,21 @@ func _physics_process(delta: float) -> void:
 		elif dist < 28.0:
 			atk_cd = base_atk_cd * randf_range(0.85, 1.15)
 			_fire_at(target.global_position + Vector3(0.0, 1.1, 0.0))
+
+
+func apply_external_pull(vec: Vector3) -> void:
+	knockback_vel += vec
+
+
+func trigger_ring_out() -> void:
+	if _dead:
+		return
+	_dead = true
+	AudioSynth.play("kill", 0.02, 2.0)
+	RunState.trigger_callout("RING-OUT!! +3x STYLE")
+	RunState.register_kill(score_value * 3, archetype == "boss")
+	died.emit(self, is_boss_tier, score_value * 3)
+	queue_free()
 
 
 func _fire_at(aim_pos: Vector3) -> void:
@@ -266,7 +286,7 @@ func _fire_at(aim_pos: Vector3) -> void:
 		proj.global_position = origin + shot_dir * 0.7
 
 
-func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_peer: int = 1, can_trigger_chill: bool = true) -> bool:
+func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_peer: int = 1, can_trigger_chill: bool = true, skip_tether: bool = false) -> bool:
 	if _dead:
 		return false
 	var mods: Dictionary = RunState.mods
@@ -287,7 +307,12 @@ func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_pee
 	if can_trigger_chill and int(mods.get("cryo_level", 0)) > 0:
 		chill_timer = 2.5 + float(mods["cryo_level"]) * 0.6
 
-	# 3D Floating Damage Number + Hit Spark Burst
+	# Propagate 60% shared damage along any active Plasma Tether!
+	if not skip_tether:
+		for link in get_tree().get_nodes_in_group("tether_links"):
+			if is_instance_valid(link) and link.has_method("propagate_damage"):
+				link.call("propagate_damage", self, final_dmg, attacker_peer)
+
 	if get_parent():
 		var is_heavy: bool = final_dmg >= 75.0
 		var num_col: Color = Color(1.0, 0.78, 0.16) if is_heavy else (Color(0.42, 0.92, 1.0) if chill_timer > 0.0 else Color(0.98, 0.96, 0.92))

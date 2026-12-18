@@ -245,6 +245,16 @@ func update_weapon(weapon_index: int, _weapon_name: String) -> void:
 		_weapon_labels[i].add_theme_color_override("font_color", col)
 
 
+func update_drum(chambers: Array[String], active_index: int) -> void:
+	for i in range(mini(chambers.size(), _weapon_labels.size())):
+		var pid: String = chambers[i]
+		var def: Dictionary = WeaponRig.PAYLOADS.get(pid, WeaponRig.PAYLOADS["RAIL_LANCE"])
+		var active: bool = (i == active_index)
+		_weapon_labels[i].text = "%s[%d:%s]" % ["▸" if active else "", i + 1, str(def["short"])]
+		var col: Color = def["color"] if active else Color(0.58, 0.58, 0.62)
+		_weapon_labels[i].add_theme_color_override("font_color", col)
+
+
 func update_hostiles(remaining: int) -> void:
 	_hostiles_label.text = "HOSTILES: %d" % remaining
 

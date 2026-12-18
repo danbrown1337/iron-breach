@@ -273,17 +273,70 @@ func _physics_process(delta: float) -> void:
 		shake_strength = maxf(0.0, shake_strength - delta * 2.4)
 	camera.position = Vector3(shake_off.x, sin(bob_phase) * (0.055 if is_on_floor() and horiz_speed > 1.0 else 0.0) + shake_off.y, 0.0)
 
-	# Weapon tick, Primary Fire & Right-Click Alt-Fire
+	# Weapon tick, Fan-The-Hammer burst, Primary Fire & Kinetic Parry Palm ([F])
 	weapon_rig.tick(delta, bob_phase, horiz_speed)
+	var dmg_mult: float = (2.5 if quad_timer > 0.0 else 1.0) * squad_bonus
+	var rof_mult: float = 0.70 if adrenaline_timer > 0.0 else 1.0
+	weapon_rig.process_fan_burst(delta, camera, self, peer_id, get_parent(), dmg_mult)
+
+	if Input.is_action_just_pressed("parry_palm"):
+		trigger_parry_palm()
+
 	if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-		var dmg_mult: float = (2.5 if quad_timer > 0.0 else 1.0) * squad_bonus
-		var rof_mult: float = 0.70 if adrenaline_timer > 0.0 else 1.0
 		if Input.is_action_just_pressed("alt_fire"):
-			weapon_rig.fire(camera, peer_id, get_parent(), dmg_mult, rof_mult, true)
+			weapon_rig.fire(camera, peer_id, get_parent(), dmg_mult, rof_mult, true, self)
 		elif Input.is_action_pressed("fire"):
-			weapon_rig.fire(camera, peer_id, get_parent(), dmg_mult, rof_mult, false)
+			weapon_rig.fire(camera, peer_id, get_parent(), dmg_mult, rof_mult, false, self)
+
+	# Solar Void Safety Updraft if player falls through a shattered floor tile!
+	if global_position.y < -6.5:
+		global_position = Vector3(clampf(global_position.x, -14.0, 14.0), 1.6, clampf(global_position.z, -14.0, 14.0))
+		velocity.y = 18.0
+		apply_damage(15.0)
+		AudioSynth.play("jumppad")
+		RunState.trigger_callout("SOLAR UPDRAFT!")
 
 	_emit_stats()
+
+
+func trigger_parry_palm() -> bool:
+	var cam_pos: Vector3 = camera.global_position
+	var cam_fwd: Vector3 = -camera.global_transform.basis.z
+	var parried: bool = false
+
+	# 1. Catch & punch enemy projectiles back at 3x velocity!
+	for node in get_parent().get_children():
+		if not is_instance_valid(node) or not (node is Projectile3D):
+			continue
+		var proj: Projectile3D = node as Projectile3D
+		if proj.is_player_owned:
+			continue
+		if proj.global_position.distance_to(cam_pos) <= 6.0:
+			proj.is_player_owned = true
+			proj.shooter_peer_id = peer_id
+			proj.velocity = cam_fwd * maxf(34.0, proj.velocity.length() * 2.5)
+			proj.damage = maxf(95.0, proj.damage * 4.0)
+			proj.projectile_color = Color(0.18, 0.94, 1.0)
+			proj.life = 3.0
+			parried = true
+
+	if parried:
+		AudioSynth.play("kill", 0.02, 2.0)
+		add_shake(0.28)
+		heal(15.0)
+		RunState.trigger_callout("PARRIED!! +15 HP")
+
+	# 2. Kinetic Shove wave — punts nearby enemies straight into shattered Solar Void holes!
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or not (e is Node3D):
+			continue
+		var diff: Vector3 = (e as Node3D).global_position - global_position
+		if diff.length() <= 6.5 and e.has_method("apply_damage"):
+			var shove: Vector3 = (cam_fwd + Vector3.UP * 0.25).normalized() * 24.0
+			e.call("apply_damage", 22.0, shove, peer_id, false)
+	if not parried:
+		AudioSynth.play("dash", 0.1)
+	return parried
 
 
 func trigger_dash(wish_dir: Vector3) -> void:

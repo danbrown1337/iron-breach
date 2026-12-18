@@ -140,6 +140,9 @@ func _spawn_player(pid: int, p_name: String, pos: Vector3) -> PlayerController:
 		_local_player = p
 		p.stats_changed.connect(game_hud.update_vitals)
 		p.weapon_rig.weapon_switched.connect(game_hud.update_weapon)
+		p.weapon_rig.drum_updated.connect(game_hud.update_drum)
+		relic_draft_ui.set_weapon_rig(p.weapon_rig)
+		game_hud.update_drum(p.weapon_rig.chambers, p.weapon_rig.current_weapon)
 		p.hitmarker_flash.connect(game_hud.flash_hitmarker)
 		p.hurt_flash.connect(func() -> void:
 			game_hud.flash_screen(Color(0.88, 0.14, 0.14), 0.36)
