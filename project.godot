@@ -13,6 +13,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+SaveManager="*res://scripts/autoload/SaveManager.gd"
 RunState="*res://scripts/autoload/RunState.gd"
 RelicDB="*res://scripts/autoload/RelicDB.gd"
 AudioSynth="*res://scripts/autoload/AudioSynth.gd"

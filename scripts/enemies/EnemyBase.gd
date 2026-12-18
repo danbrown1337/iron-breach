@@ -254,17 +254,28 @@ func _fire_at(aim_pos: Vector3) -> void:
 		proj.global_position = origin + shot_dir * 0.7
 
 
-func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, _attacker_peer: int = 1, can_trigger_chill: bool = true) -> bool:
+func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_peer: int = 1, can_trigger_chill: bool = true) -> bool:
 	if _dead:
 		return false
-	hp -= amount
+	var mods: Dictionary = RunState.mods
+	var final_dmg: float = amount
+	# Executioner Slugs bonus below 45% HP
+	var exec_b: float = float(mods.get("execute_bonus", 0.0))
+	if exec_b > 0.0 and (hp / maxf(1.0, max_hp)) <= 0.45:
+		final_dmg *= (1.0 + exec_b)
+	# Titan-Bane Core bonus vs Brutes & Warden-09 Boss
+	var boss_b: float = float(mods.get("boss_hunter_bonus", 0.0))
+	if boss_b > 0.0 and (archetype == "brute" or archetype == "boss"):
+		final_dmg *= (1.0 + boss_b)
+
+	hp -= final_dmg
 	knockback_vel += knockback * (0.25 if archetype == "boss" else 0.75)
 	flash_timer = 0.11
 	if _body_mat:
 		_body_mat.albedo_color = Color(1.0, 0.96, 0.92)
 
-	if can_trigger_chill and int(RunState.mods.get("cryo_level", 0)) > 0:
-		chill_timer = 2.5 + float(RunState.mods["cryo_level"]) * 0.6
+	if can_trigger_chill and int(mods.get("cryo_level", 0)) > 0:
+		chill_timer = 2.5 + float(mods["cryo_level"]) * 0.6
 
 	if archetype == "boss":
 		boss_hp_changed.emit(maxf(0.0, hp), max_hp)
@@ -273,6 +284,7 @@ func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, _attacker_pe
 		_dead = true
 		AudioSynth.play("kill")
 		RunState.register_kill(score_value, archetype == "boss")
+		_maybe_pyroclasm_burst(attacker_peer)
 		_maybe_drop_pickup()
 		died.emit(self, archetype == "boss", score_value)
 		queue_free()
@@ -280,6 +292,19 @@ func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, _attacker_pe
 
 	AudioSynth.play("hit")
 	return false
+
+
+func _maybe_pyroclasm_burst(attacker_peer: int) -> void:
+	var pyro_dmg: float = float(RunState.mods.get("pyroclasm_dmg", 0.0))
+	if pyro_dmg <= 0.0 or get_parent() == null:
+		return
+	AudioSynth.play("explosion")
+	ExplosionVFX3D.spawn(get_parent(), global_position + Vector3.UP, 4.8, Color(0.96, 0.30, 0.10))
+	for other in get_tree().get_nodes_in_group("enemies"):
+		if other == self or not is_instance_valid(other) or not (other is Node3D):
+			continue
+		if (other as Node3D).global_position.distance_to(global_position) <= 5.0 and other.has_method("apply_damage"):
+			other.call("apply_damage", pyro_dmg, ((other as Node3D).global_position - global_position).normalized() * 6.0, attacker_peer, false)
 
 
 func _maybe_drop_pickup() -> void:

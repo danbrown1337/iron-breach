@@ -18,21 +18,22 @@ A **Neo-Retro Solo & 2–4 Player Steam P2P Co-op Roguelite Arena FPS** built in
 3. Run with the Steam client open—`SteamNet` automatically switches from ENet LAN to **Steam P2P Lobbies + Steam Friend Invites + Steam Achievements + Rich Presence**.
 
 ## Architecture & Highlights
+- `scripts/autoload/SaveManager.gd` — Persistent Steam Auto-Cloud-ready save system (`user://iron_breach_save.json`), 6 permanent **Vanguard Armory** upgrades, Daily records, and **12 Steam Achievements**
 - `scripts/autoload/SteamNet.gd` — Dual-transport Steam P2P + ENet LAN multiplayer lobby manager
-- `scripts/autoload/RelicDB.gd` — 10 stackable roguelite relics & draft roller
-- `scripts/autoload/RunState.gd` — Authoritative run state, combo callouts & Steam Achievement hooks
+- `scripts/autoload/RelicDB.gd` — **25 build-breaking relics** across **4 Synergy Sets** (`BALLISTIC`, `VOLT`, `THERMAL`, `VANGUARD`) with automatic 3-piece Set Bonuses (`LEAD STORM`, `STORM SURGE`, `MELTDOWN`, `APEX PROTOCOL`)
+- `scripts/autoload/RunState.gd` — Authoritative run state, deterministic **Daily Seeded Breach** mode, combo callouts & Scrap Core payouts
 - `scripts/autoload/AudioSynth.gd` — Procedural PCM retro weapon/rocket/explosion SFX bank
-- `scripts/player/PlayerController.gd` — Quake air-strafe/bunny-hop physics, Rocket-Jumping, Dash i-frames, Steam Deck gamepad look, & **Co-op Downed/Revive Beacons**
+- `scripts/player/PlayerController.gd` — Quake air-strafe/bunny-hop physics, **Phantom Double-Jump**, **Tesla Dash Surge**, Rocket-Jumping, Dash i-frames, Steam Deck gamepad look, & **Co-op Downed/Revive Beacons**
 - `scripts/player/WeaponRig.gd` — 4 modular 3D weapons with Right-Click Alt-Fires:
   - `[1]` **SG-88 Super Shotgun** (Alt: Double-Barrel Meatshot)
   - `[2]` **MK-IV Plasma Carbine** (Alt: 5-Bolt Plasma Nova Fan)
   - `[3]` **Q-9 Railgun** (Alt: 1.5x Overcharged Super Beam)
-  - `[4]` **M-12 Rocket Launcher** (Alt: Mid-Air Airburst Detonation + Quake Rocket-Jumping)
-- `scripts/enemies/EnemyBase.gd` — 5 host-authoritative archetypes (`imp`, `trooper`, `brute`, `drone`, `boss` Warden-09) with `MultiplayerSynchronizer`
-- `scripts/world/ArenaGenerator.gd` — Procedural brutalist 3D arenas with nearest-neighbor pixel textures & Jump Pads
-- `scripts/world/WaveDirector.gd` — Squad-scaled wave director & between-sector Relic Draft triggers
+  - `[4]` **M-12 Rocket Launcher** (Alt: Mid-Air Airburst Detonation + Cluster Warheads + Quake Rocket-Jumping)
+- `scripts/enemies/EnemyBase.gd` — 5 host-authoritative archetypes (`imp`, `trooper`, `brute`, `drone`, `boss` Warden-09) with `MultiplayerSynchronizer` & Pyroclasm death bursts
+- `scripts/ui/ArmoryUI.gd`, `scripts/ui/RunSummaryUI.gd`, `scripts/ui/GameHUD.gd` — Permanent Upgrade Hub, Post-Run Debrief & live Steam Achievement unlock toasts
 - `shaders/retro_dither_post.gdshader` — Toggleable *Prodeus/Ultrakill*-style Bayer dither & quantization pass
 - `marketing/steam_capsule_keyart.jpg` — Steam Store Header Capsule concept art
+- `docs/LEVEL_PIPELINE.md` — TrenchBroom + FuncGodot handcrafted arena workflow
 - `.github/workflows/ci-build.yml` — Automated Godot 4.8 headless CI smoke test on every push/PR
 
 ## Automated Headless Verification

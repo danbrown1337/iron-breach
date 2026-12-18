@@ -1,7 +1,7 @@
 class_name PlayerController
 extends CharacterBody3D
-## Quake / Ultrakill-inspired 3D FPS Controller with air-strafe momentum, Quake Rocket-Jumping,
-## directional Dash (i-frames + FOV kick), Alt-Fires, Steam Deck gamepad look,
+## Quake / Ultrakill-inspired 3D FPS Controller with air-strafe momentum, Mid-Air Double Jump,
+## Quake Rocket-Jumping, Tesla Dash Surge (i-frames + FOV kick), Alt-Fires, Steam Deck gamepad look,
 ## and 2-4 Player Co-op Downed / Proximity Revive Beacon system.
 
 signal stats_changed(hp: float, max_hp: float, armor: float, dash_ratio: float, quad_timer: float, adrenaline_timer: float)
@@ -39,6 +39,7 @@ var dash_timer: float = 0.0
 var dash_dir: Vector3 = Vector3.ZERO
 var coyote_timer: float = 0.0
 var jump_buffer: float = 0.0
+var air_jumps_left: int = 0
 var quad_timer: float = 0.0
 var adrenaline_timer: float = 0.0
 var bob_phase: float = 0.0
@@ -61,6 +62,12 @@ func _ready() -> void:
 	add_to_group("players")
 	collision_layer = 2
 	collision_mask = 1
+
+	# Apply Armory Meta-Progression starting vitals
+	var bonuses: Dictionary = SaveManager.get_meta_bonuses()
+	max_hp = maxf(60.0, 100.0 + float(RunState.mods.get("max_hp_bonus", 0.0)))
+	hp = max_hp
+	armor = minf(100.0, 40.0 + float(bonuses.get("start_armor_bonus", 0.0)))
 
 	_build_revive_beacon()
 
@@ -135,7 +142,6 @@ func _physics_process(delta: float) -> void:
 	if not RunState.in_run:
 		return
 
-	# Check proximity revive for any downed squadmates
 	if not is_downed and not is_dead:
 		_help_revive_nearby_teammates(delta)
 
@@ -143,7 +149,6 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if is_downed:
-		# Slow downed crawl camera while awaiting teammate revive
 		head.position.y = lerpf(head.position.y, 0.65, minf(1.0, delta * 8.0))
 		weapon_rig.visible = false
 		if not is_on_floor():
@@ -178,34 +183,39 @@ func _physics_process(delta: float) -> void:
 		adrenaline_timer = maxf(0.0, adrenaline_timer - delta)
 
 	var mods: Dictionary = RunState.mods
-	var speed_mult: float = float(mods.get("speed_mult", 1.0)) * (1.28 if adrenaline_timer > 0.0 else 1.0)
+	var squad_bonus: float = 1.22 if (int(mods.get("squad_link", 0)) > 0 and _is_near_ally(9.0)) else 1.0
+	var speed_mult: float = float(mods.get("speed_mult", 1.0)) * (1.28 if adrenaline_timer > 0.0 else 1.0) * squad_bonus
 	var max_speed: float = BASE_SPEED * speed_mult
 
 	var input_2d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var wish_dir: Vector3 = (transform.basis * Vector3(input_2d.x, 0.0, input_2d.y)).normalized()
 
-	# Quake Dash
+	# Quake Dash + Tesla Dash Surge Relic
 	if Input.is_action_just_pressed("dash") and dash_cd <= 0.0:
-		dash_cd = DASH_BASE_CD * float(mods.get("dash_cd_mult", 1.0))
-		dash_timer = DASH_DURATION
-		dash_dir = wish_dir if wish_dir.length_squared() > 0.01 else -transform.basis.z
-		AudioSynth.play("dash")
+		trigger_dash(wish_dir)
 
-	# Coyote time & Jump buffer
+	# Coyote time, Jump buffer & Phantom Air-Jets (Mid-Air Double Jump)
 	if is_on_floor():
 		coyote_timer = 0.11
+		air_jumps_left = int(mods.get("extra_air_jumps", 0))
 	else:
 		coyote_timer = maxf(0.0, coyote_timer - delta)
 
 	if Input.is_action_just_pressed("jump"):
-		jump_buffer = 0.12
+		if coyote_timer > 0.0:
+			velocity.y = BASE_JUMP + float(mods.get("jump_boost", 0.0))
+			coyote_timer = 0.0
+			jump_buffer = 0.0
+		elif air_jumps_left > 0:
+			trigger_air_jump(wish_dir)
+		else:
+			jump_buffer = 0.12
 	else:
 		jump_buffer = maxf(0.0, jump_buffer - delta)
-
-	if jump_buffer > 0.0 and coyote_timer > 0.0:
-		velocity.y = BASE_JUMP + float(mods.get("jump_boost", 0.0))
-		jump_buffer = 0.0
-		coyote_timer = 0.0
+		if jump_buffer > 0.0 and coyote_timer > 0.0:
+			velocity.y = BASE_JUMP + float(mods.get("jump_boost", 0.0))
+			jump_buffer = 0.0
+			coyote_timer = 0.0
 
 	# Quake-style horizontal acceleration (ground vs air-strafe)
 	if dash_timer > 0.0:
@@ -223,7 +233,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 		var horiz_air := Vector3(velocity.x, 0.0, velocity.z)
-		horiz_air = _accelerate(horiz_air, wish_dir, minf(AIR_WISH_CAP, max_speed * 1.35), AIR_ACCEL, delta)
+		var air_acc: float = AIR_ACCEL + float(int(mods.get("extra_air_jumps", 0))) * 1.4
+		horiz_air = _accelerate(horiz_air, wish_dir, minf(AIR_WISH_CAP, max_speed * 1.35), air_acc, delta)
 		velocity.x = horiz_air.x
 		velocity.z = horiz_air.z
 
@@ -243,7 +254,7 @@ func _physics_process(delta: float) -> void:
 	# Weapon tick, Primary Fire & Right-Click Alt-Fire
 	weapon_rig.tick(delta, bob_phase, horiz_speed)
 	if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-		var dmg_mult: float = 2.5 if quad_timer > 0.0 else 1.0
+		var dmg_mult: float = (2.5 if quad_timer > 0.0 else 1.0) * squad_bonus
 		var rof_mult: float = 0.70 if adrenaline_timer > 0.0 else 1.0
 		if Input.is_action_just_pressed("alt_fire"):
 			weapon_rig.fire(camera, peer_id, get_parent(), dmg_mult, rof_mult, true)
@@ -253,13 +264,43 @@ func _physics_process(delta: float) -> void:
 	_emit_stats()
 
 
+func trigger_dash(wish_dir: Vector3) -> void:
+	var mods: Dictionary = RunState.mods
+	dash_cd = DASH_BASE_CD * float(mods.get("dash_cd_mult", 1.0))
+	dash_timer = DASH_DURATION
+	dash_dir = wish_dir if wish_dir.length_squared() > 0.01 else -transform.basis.z
+	AudioSynth.play("dash")
+
+	# Tesla Dash Surge Relic: zap nearby enemies on Dash!
+	var tesla_dmg: float = float(mods.get("tesla_dash_dmg", 0.0))
+	if tesla_dmg > 0.0 and get_parent():
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(e) or not (e is Node3D):
+				continue
+			if (e as Node3D).global_position.distance_to(global_position) <= 6.5:
+				HitBeam3D.spawn(get_parent(), global_position + Vector3.UP, (e as Node3D).global_position + Vector3.UP, Color(0.28, 0.86, 1.0), 0.04, 0.25)
+				if e.has_method("apply_damage"):
+					e.call("apply_damage", tesla_dmg, Vector3.ZERO, peer_id, true)
+
+
+func trigger_air_jump(wish_dir: Vector3) -> void:
+	air_jumps_left = maxi(0, air_jumps_left - 1)
+	velocity.y = BASE_JUMP * 0.96 + float(RunState.mods.get("jump_boost", 0.0))
+	if wish_dir.length_squared() > 0.01:
+		velocity.x = wish_dir.x * BASE_SPEED
+		velocity.z = wish_dir.z * BASE_SPEED
+	AudioSynth.play("dash", 0.15)
+
+
 func _help_revive_nearby_teammates(delta: float) -> void:
+	var bonuses: Dictionary = SaveManager.get_meta_bonuses()
+	var rev_mult: float = float(bonuses.get("revive_speed_mult", 1.0))
 	for other in get_tree().get_nodes_in_group("players"):
 		if other == self or not is_instance_valid(other) or not (other is PlayerController):
 			continue
 		var ally: PlayerController = other as PlayerController
 		if ally.is_downed and global_position.distance_to(ally.global_position) <= REVIVE_RADIUS:
-			ally.tick_revive(delta)
+			ally.tick_revive(delta * rev_mult)
 
 
 func tick_revive(delta: float) -> void:
@@ -282,6 +323,7 @@ func _rpc_complete_revive() -> void:
 	nameplate.text = callsign
 	AudioSynth.play("pickup")
 	RunState.trigger_callout("%s REVIVED!" % callsign)
+	SaveManager.unlock_achievement("ACH_FIELD_MEDIC")
 	player_downed_changed.emit(peer_id, false)
 	_emit_stats()
 
@@ -292,6 +334,16 @@ func _has_living_ally() -> bool:
 			continue
 		var ally: PlayerController = other as PlayerController
 		if not ally.is_downed and not ally.is_dead:
+			return true
+	return false
+
+
+func _is_near_ally(radius: float) -> bool:
+	for other in get_tree().get_nodes_in_group("players"):
+		if other == self or not is_instance_valid(other) or not (other is PlayerController):
+			continue
+		var ally: PlayerController = other as PlayerController
+		if not ally.is_downed and not ally.is_dead and global_position.distance_to(ally.global_position) <= radius:
 			return true
 	return false
 
@@ -316,8 +368,8 @@ func launch_impulse(impulse: Vector3) -> void:
 func apply_rocket_jump(impulse: Vector3, self_dmg: float) -> void:
 	velocity += impulse
 	velocity.y = maxf(velocity.y, impulse.y)
-	# Rocket-jump self-damage never kills a healthy player (>15 HP) so skilled players can rocket-jump aggressively
-	if hp > 15.0:
+	SaveManager.unlock_achievement("ACH_ROCKET_MAN")
+	if self_dmg > 0.0 and hp > 15.0:
 		hp = maxf(10.0, hp - self_dmg)
 		hurt_flash.emit()
 		_emit_stats()
@@ -388,17 +440,26 @@ func _on_hit_confirmed(is_kill: bool) -> void:
 		var vamp: float = float(RunState.mods.get("vamp_heal", 0.0))
 		if vamp > 0.0:
 			heal(vamp)
+		var arm_kill: float = float(RunState.mods.get("armor_on_kill", 0.0))
+		if int(RunState.mods.get("squad_link", 0)) > 0 and not _has_living_ally():
+			arm_kill += 4.0
+		if arm_kill > 0.0:
+			armor = minf(100.0, armor + arm_kill)
+			_emit_stats()
 		if int(RunState.mods.get("adrenaline_level", 0)) > 0:
 			adrenaline_timer = 3.5
 
 
 func _on_relics_changed(_owned: Array[String]) -> void:
-	var target_max: float = 100.0 + float(RunState.mods.get("max_hp_bonus", 0.0))
+	var target_max: float = maxf(60.0, 100.0 + float(RunState.mods.get("max_hp_bonus", 0.0)))
 	if target_max > max_hp:
 		var diff: float = target_max - max_hp
 		max_hp = target_max
 		hp = minf(max_hp, hp + diff + 10.0)
 		armor = minf(100.0, armor + 50.0)
+	elif target_max < max_hp:
+		max_hp = target_max
+		hp = minf(hp, max_hp)
 	_emit_stats()
 
 

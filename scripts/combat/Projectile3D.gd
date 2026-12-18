@@ -74,11 +74,15 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 
 
+var is_cluster_child: bool = false
+
+
 func detonate(radius_mult: float = 1.0) -> void:
 	if _detonated:
 		return
 	_detonated = true
-	var r: float = blast_radius * radius_mult
+	var mods: Dictionary = RunState.mods
+	var r: float = blast_radius * radius_mult * float(mods.get("rocket_radius_mult", 1.0))
 	AudioSynth.play("explosion")
 	if get_parent():
 		ExplosionVFX3D.spawn(get_parent(), global_position, r, Color(0.98, 0.50, 0.08))
@@ -95,22 +99,45 @@ func detonate(radius_mult: float = 1.0) -> void:
 			if e.has_method("apply_damage"):
 				e.call("apply_damage", damage * falloff, knock, shooter_peer_id, true)
 
+	# Cluster Warheads Relic: split primary rocket into 3 explosive bomblets!
+	var cluster_lvl: int = int(mods.get("cluster_rockets", 0))
+	if is_rocket and not is_cluster_child and cluster_lvl > 0 and get_parent():
+		var count: int = 2 + cluster_lvl
+		for c in range(count):
+			var ang: float = (TAU / float(count)) * float(c) + randf_range(-0.2, 0.2)
+			var sub := Projectile3D.new()
+			sub.is_player_owned = true
+			sub.is_rocket = true
+			sub.is_cluster_child = true
+			sub.shooter_peer_id = shooter_peer_id
+			sub.damage = damage * 0.45
+			sub.blast_radius = 3.8
+			sub.radius = 0.18
+			sub.life = 0.42
+			sub.projectile_color = Color(1.0, 0.72, 0.14)
+			sub.velocity = Vector3(cos(ang) * 9.0, 4.5, sin(ang) * 9.0)
+			get_parent().add_child(sub)
+			sub.global_position = global_position + Vector3(cos(ang) * 0.4, 0.3, sin(ang) * 0.4)
+
 	# Quake-style Rocket-Jumping for nearby shooter!
-	for p in get_tree().get_nodes_in_group("players"):
-		if not is_instance_valid(p) or not (p is Node3D):
-			continue
-		if int(p.get("peer_id")) != shooter_peer_id:
-			continue
-		var p_center: Vector3 = (p as Node3D).global_position + Vector3.UP * 0.9
-		var diff: Vector3 = p_center - global_position
-		var dist: float = diff.length()
-		if dist <= r * 0.95 and p.has_method("apply_rocket_jump"):
-			var factor: float = clampf(1.0 - (dist / (r * 0.95)), 0.25, 1.0)
-			var dir: Vector3 = (diff.normalized() + Vector3.UP * 0.85).normalized()
-			var impulse: Vector3 = dir * (16.0 * factor)
-			impulse.y = maxf(impulse.y, 13.5 * factor)
-			var self_dmg: float = roundf(14.0 * factor)
-			p.call("apply_rocket_jump", impulse, self_dmg)
+	if not is_cluster_child:
+		var boot_lvl: int = int(mods.get("blast_boots", 0))
+		var boot_mult: float = 1.0 + float(boot_lvl) * 0.25
+		for p in get_tree().get_nodes_in_group("players"):
+			if not is_instance_valid(p) or not (p is Node3D):
+				continue
+			if int(p.get("peer_id")) != shooter_peer_id:
+				continue
+			var p_center: Vector3 = (p as Node3D).global_position + Vector3.UP * 0.9
+			var diff: Vector3 = p_center - global_position
+			var dist: float = diff.length()
+			if dist <= r * 0.95 and p.has_method("apply_rocket_jump"):
+				var factor: float = clampf(1.0 - (dist / (r * 0.95)), 0.25, 1.0)
+				var dir: Vector3 = (diff.normalized() + Vector3.UP * 0.85).normalized()
+				var impulse: Vector3 = dir * (16.0 * factor * boot_mult)
+				impulse.y = maxf(impulse.y, 13.5 * factor * boot_mult)
+				var self_dmg: float = 0.0 if boot_lvl > 0 else roundf(14.0 * factor)
+				p.call("apply_rocket_jump", impulse, self_dmg)
 
 	queue_free()
 

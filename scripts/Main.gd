@@ -1,6 +1,6 @@
 extends Node3D
-## Root Game Orchestrator connecting MainMenu, SteamNet lobbies, ArenaGenerator,
-## WaveDirector, networked PlayerControllers, GameHUD, RelicDraftUI, and Retro Post-Pass.
+## Root Game Orchestrator connecting MainMenu, ArmoryUI, RunSummaryUI, SteamNet lobbies,
+## ArenaGenerator, WaveDirector, networked PlayerControllers, GameHUD, RelicDraftUI, and Retro Post-Pass.
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
 
@@ -9,6 +9,8 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
 @onready var wave_director: WaveDirector = $WaveDirector
 @onready var retro_overlay: ColorRect = $RetroPostLayer/RetroPass
 @onready var main_menu: MainMenu = $UILayer/MainMenu
+@onready var armory_ui: ArmoryUI = $UILayer/ArmoryUI
+@onready var run_summary_ui: RunSummaryUI = $UILayer/RunSummaryUI
 @onready var game_hud: GameHUD = $UILayer/GameHUD
 @onready var relic_draft_ui: RelicDraftUI = $UILayer/RelicDraftUI
 
@@ -22,11 +24,18 @@ func _ready() -> void:
 	wave_director.boss_status_changed.connect(game_hud.update_boss)
 	wave_director.sector_cleared.connect(_on_sector_cleared)
 
-	main_menu.solo_requested.connect(_on_solo_requested)
+	main_menu.solo_requested.connect(func() -> void: _start_solo(false))
+	main_menu.daily_requested.connect(func() -> void: _start_solo(true))
+	main_menu.armory_requested.connect(_open_armory)
 	main_menu.host_coop_requested.connect(func() -> void: SteamNet.host_coop())
 	main_menu.join_coop_requested.connect(func(target: String) -> void: SteamNet.join_coop(target))
 	main_menu.launch_lobby_requested.connect(_on_launch_lobby_requested)
 	main_menu.retro_toggled.connect(_apply_retro_shader)
+
+	armory_ui.closed.connect(func() -> void: main_menu.visible = true)
+	run_summary_ui.retry_requested.connect(func(daily: bool) -> void: _start_solo(daily))
+	run_summary_ui.armory_requested.connect(_open_armory)
+	run_summary_ui.menu_requested.connect(func() -> void: main_menu.visible = true)
 	relic_draft_ui.relic_picked.connect(_on_relic_picked)
 
 	SteamNet.peer_disconnected_id.connect(_on_peer_left)
@@ -34,7 +43,6 @@ func _ready() -> void:
 
 	game_hud.visible = false
 	_apply_retro_shader(RunState.retro_shader_enabled)
-	# Build Sector 1 backdrop behind title screen
 	arena_gen.build_sector(1)
 
 
@@ -51,21 +59,33 @@ func _apply_retro_shader(enabled: bool) -> void:
 		(retro_overlay.material as ShaderMaterial).set_shader_parameter("enabled", enabled)
 
 
+func _open_armory() -> void:
+	main_menu.visible = false
+	run_summary_ui.visible = false
+	armory_ui.open()
+
+
 func _on_solo_requested() -> void:
+	_start_solo(false)
+
+
+func _start_solo(daily: bool) -> void:
 	SteamNet.start_solo()
-	_rpc_begin_run.rpc(SteamNet.players)
+	_rpc_begin_run.rpc(SteamNet.players, daily)
 
 
 func _on_launch_lobby_requested() -> void:
 	if SteamNet.is_host():
-		_rpc_begin_run.rpc(SteamNet.players)
+		_rpc_begin_run.rpc(SteamNet.players, false)
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_begin_run(roster: Dictionary) -> void:
-	RunState.reset_run()
+func _rpc_begin_run(roster: Dictionary, daily_mode: bool = false) -> void:
+	RunState.reset_run(daily_mode)
 	RunState.in_run = true
 	main_menu.visible = false
+	armory_ui.visible = false
+	run_summary_ui.visible = false
 	game_hud.visible = true
 	relic_draft_ui.visible = false
 
@@ -111,7 +131,8 @@ func _on_sector_cleared(sector_num: int, choices: Array[Dictionary]) -> void:
 @rpc("authority", "call_local", "reliable")
 func _rpc_open_draft(sector_num: int, choices: Array[Dictionary]) -> void:
 	if _local_player and not _local_player.is_dead:
-		_local_player.heal(25.0)
+		var heal_amt: float = 25.0 + float(SaveManager.get_meta_bonuses().get("sector_heal_bonus", 0.0))
+		_local_player.heal(heal_amt)
 	AudioSynth.play("pickup")
 	relic_draft_ui.open_draft(sector_num, choices)
 
@@ -141,7 +162,6 @@ func _rpc_advance_sector(next_sector: int) -> void:
 
 
 func _on_player_died(_pid: int) -> void:
-	# Check if all squad members are dead or downed
 	var any_alive: bool = false
 	for p in _players_by_id.values():
 		if is_instance_valid(p) and p is PlayerController and not p.is_dead and not p.is_downed:
@@ -153,9 +173,9 @@ func _on_player_died(_pid: int) -> void:
 
 func _on_run_over(summary: Dictionary) -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	game_hud.show_callout("BREACH FAILED — SECTOR %d | SCORE %d" % [int(summary["sector"]), int(summary["score"])])
-	main_menu.visible = true
 	game_hud.visible = false
+	relic_draft_ui.visible = false
+	run_summary_ui.show_summary(summary)
 
 
 func _on_peer_left(pid: int) -> void:

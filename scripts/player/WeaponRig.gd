@@ -140,6 +140,8 @@ func fire(camera: Camera3D, shooter_peer_id: int, world_root: Node, damage_mult:
 		return
 
 	var mods: Dictionary = RunState.mods
+	var g_dmg: float = float(mods.get("global_dmg_mult", 1.0)) * damage_mult
+	var g_rof: float = float(mods.get("global_rof_mult", 1.0)) * rof_mult
 	var def: Dictionary = WEAPON_DEFS[current_weapon]
 	var muzzle_pos: Vector3 = _muzzle_point.global_position
 	var cam_pos: Vector3 = camera.global_position
@@ -152,40 +154,42 @@ func fire(camera: Camera3D, shooter_peer_id: int, world_root: Node, damage_mult:
 
 	match current_weapon:
 		0: # SG-88 SUPER SHOTGUN (Alt: Double-Barrel Meatshot)
-			fire_cd = float(def["cd"]) * (1.45 if is_alt else 1.0) * rof_mult
+			fire_cd = float(def["cd"]) * (1.45 if is_alt else 1.0) * g_rof
 			recoil_offset = 1.45 if is_alt else 1.0
 			AudioSynth.play("shotgun", 0.08 if is_alt else 0.05)
 			var pellets: int = int(mods.get("shotgun_pellets", 8)) * (2 if is_alt else 1)
-			var base_dmg: float = float(mods.get("shotgun_dmg", 18.0)) * damage_mult
-			var knock_amt: float = 9.0 if is_alt else 4.5
-			var spread_lim: float = 0.075 if is_alt else 0.085
+			var base_dmg: float = float(mods.get("shotgun_dmg", 18.0)) * g_dmg
+			var knock_amt: float = (9.0 if is_alt else 4.5) * float(mods.get("shotgun_knock_mult", 1.0))
+			var spread_lim: float = (0.075 if is_alt else 0.085) * float(mods.get("shotgun_spread_mult", 1.0))
 			var space_state := camera.get_world_3d().direct_space_state
 			for _i in range(pellets):
 				var spread_x: float = randf_range(-spread_lim, spread_lim)
-				var spread_y: float = randf_range(-0.06, 0.06)
+				var spread_y: float = randf_range(-0.06, 0.06) * float(mods.get("shotgun_spread_mult", 1.0))
 				var dir: Vector3 = (cam_fwd + cam_right * spread_x + cam_up * spread_y).normalized()
 				_fire_hitscan_ray(space_state, cam_pos, dir, 40.0, base_dmg, knock_amt, shooter_peer_id, world_root)
 
 		1: # MK-IV PLASMA CARBINE (Alt: 5-bolt Plasma Nova Fan)
+			var p_spd: float = 34.0 * float(mods.get("plasma_speed_mult", 1.0))
+			var p_dmg: float = float(mods.get("plasma_dmg_mult", 1.0)) * g_dmg
 			if is_alt:
-				fire_cd = 0.58 * float(mods.get("plasma_rof_mult", 1.0)) * rof_mult
+				fire_cd = 0.58 * float(mods.get("plasma_rof_mult", 1.0)) * g_rof
 				recoil_offset = 0.85
 				AudioSynth.play("plasma", 0.04, -1.0)
 				for k in range(-2, 3):
 					var dir: Vector3 = (cam_fwd + cam_right * (float(k) * 0.095)).normalized()
-					_spawn_bolt(world_root, muzzle_pos + dir * 0.35, dir * 32.0, 22.0 * damage_mult, shooter_peer_id, def["color"], int(mods.get("plasma_pierce", 0)), false)
+					_spawn_bolt(world_root, muzzle_pos + dir * 0.35, dir * p_spd, 22.0 * p_dmg, shooter_peer_id, def["color"], int(mods.get("plasma_pierce", 0)), false)
 			else:
-				fire_cd = float(def["cd"]) * float(mods.get("plasma_rof_mult", 1.0)) * rof_mult
+				fire_cd = float(def["cd"]) * float(mods.get("plasma_rof_mult", 1.0)) * g_rof
 				recoil_offset = 0.35
 				AudioSynth.play("plasma", 0.12)
 				var dir: Vector3 = (cam_fwd + cam_right * randf_range(-0.015, 0.015)).normalized()
-				_spawn_bolt(world_root, muzzle_pos + dir * 0.3, dir * 34.0, 26.0 * damage_mult, shooter_peer_id, def["color"], int(mods.get("plasma_pierce", 0)), false)
+				_spawn_bolt(world_root, muzzle_pos + dir * 0.3, dir * p_spd, 26.0 * p_dmg, shooter_peer_id, def["color"], int(mods.get("plasma_pierce", 0)), false)
 
 		2: # Q-9 RAILGUN (Alt: 1.5x Overcharged Super Beam)
-			fire_cd = float(def["cd"]) * (1.35 if is_alt else 1.0) * rof_mult
+			fire_cd = float(def["cd"]) * float(mods.get("rail_cd_mult", 1.0)) * (1.35 if is_alt else 1.0) * g_rof
 			recoil_offset = 1.55 if is_alt else 1.25
 			AudioSynth.play("railgun")
-			var rail_dmg: float = float(mods.get("rail_dmg", 120.0)) * (1.5 if is_alt else 1.0) * damage_mult
+			var rail_dmg: float = float(mods.get("rail_dmg", 120.0)) * (1.5 if is_alt else 1.0) * g_dmg
 			var beam_col: Color = Color(1.0, 0.82, 0.22) if is_alt else def["color"]
 			var space_state := camera.get_world_3d().direct_space_state
 			var end_pos: Vector3 = cam_pos + cam_fwd * 90.0
@@ -212,14 +216,16 @@ func fire(camera: Camera3D, shooter_peer_id: int, world_root: Node, damage_mult:
 					var blast_lvl: int = int(mods.get("rail_blast", 0))
 					if blast_lvl > 0:
 						AudioSynth.play("explosion")
-						ExplosionVFX3D.spawn(world_root, hit["position"], 5.5, Color(0.98, 0.45, 0.09))
-						_trigger_splash(hit["position"], 5.5, 70.0 * blast_lvl, collider, shooter_peer_id, world_root)
+						var b_rad: float = 5.5 * float(mods.get("rocket_radius_mult", 1.0))
+						ExplosionVFX3D.spawn(world_root, hit["position"], b_rad, Color(0.98, 0.45, 0.09))
+						_trigger_splash(hit["position"], b_rad, 70.0 * blast_lvl, collider, shooter_peer_id, world_root)
 
-		3: # M-12 ROCKET LAUNCHER (Primary warhead; rocket-jump capable)
-			fire_cd = float(def["cd"]) * rof_mult
+		3: # M-12 ROCKET LAUNCHER (Primary warhead; rocket-jump & Cluster Warheads capable)
+			fire_cd = float(def["cd"]) * g_rof
 			recoil_offset = 1.35
 			AudioSynth.play("rocket")
-			_spawn_bolt(world_root, muzzle_pos + cam_fwd * 0.45, cam_fwd * 24.0, 115.0 * damage_mult, shooter_peer_id, def["color"], 0, true)
+			var r_dmg: float = 115.0 * float(mods.get("rocket_dmg_mult", 1.0)) * g_dmg
+			_spawn_bolt(world_root, muzzle_pos + cam_fwd * 0.45, cam_fwd * 24.0, r_dmg, shooter_peer_id, def["color"], 0, true)
 
 
 func _spawn_bolt(world_root: Node, pos: Vector3, vel: Vector3, dmg: float, peer_id: int, col: Color, pierce: int, rocket: bool) -> Projectile3D:
@@ -256,16 +262,17 @@ func _on_enemy_struck(enemy: Node3D, killed: bool, peer_id: int, world_root: Nod
 	_hit_counter += 1
 	var arc_lvl: int = int(RunState.mods.get("arc_level", 0))
 	if arc_lvl > 0 and _hit_counter % 3 == 0:
+		var max_jumps: int = 2 + int(RunState.mods.get("arc_extra_targets", 0))
 		var jumped: int = 0
 		for other in get_tree().get_nodes_in_group("enemies"):
 			if other == enemy or not is_instance_valid(other):
 				continue
-			if other is Node3D and other.global_position.distance_to(enemy.global_position) < 7.5:
+			if other is Node3D and other.global_position.distance_to(enemy.global_position) < 9.0:
 				HitBeam3D.spawn(world_root, enemy.global_position + Vector3.UP, other.global_position + Vector3.UP, Color(0.22, 0.74, 0.97), 0.035, 0.25)
 				if other.has_method("apply_damage"):
 					other.call("apply_damage", 38.0 * arc_lvl, Vector3.ZERO, peer_id, false)
 				jumped += 1
-				if jumped >= 2:
+				if jumped >= max_jumps:
 					break
 
 

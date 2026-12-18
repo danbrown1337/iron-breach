@@ -1,10 +1,12 @@
 class_name RelicDraftUI
 extends Control
-## Between-sector 1-of-3 Roguelite Relic Draft screen (Mouse, 1/2/3 keys, and Gamepad focus).
+## Between-sector 1-of-3 Roguelite Relic Draft screen displaying Synergy Set progress
+## ([BALLISTIC], [VOLT], [THERMAL], [VANGUARD]) with keyboard [1/2/3], mouse, and gamepad support.
 
 signal relic_picked(relic_id: String)
 
 var _header_label: Label
+var _synergy_label: Label
 var _cards_row: HBoxContainer
 var _current_choices: Array[Dictionary] = []
 
@@ -17,7 +19,7 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.04, 0.04, 0.05, 0.88)
+	bg.color = Color(0.04, 0.04, 0.05, 0.90)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
@@ -26,7 +28,7 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 18)
+	vbox.add_theme_constant_override("separation", 14)
 	center.add_child(vbox)
 
 	_header_label = Label.new()
@@ -36,8 +38,14 @@ func _build_ui() -> void:
 	_header_label.add_theme_color_override("font_color", Color(0.96, 0.62, 0.04))
 	vbox.add_child(_header_label)
 
+	_synergy_label = Label.new()
+	_synergy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_synergy_label.add_theme_font_size_override("font_size", 13)
+	_synergy_label.add_theme_color_override("font_color", Color(0.45, 0.82, 0.98))
+	vbox.add_child(_synergy_label)
+
 	var hint := Label.new()
-	hint.text = "Press [1], [2], [3] or click a card to install and breach the next sector."
+	hint.text = "Stack 3 relics of the same tag to unlock a Set Synergy! Press [1], [2], [3] or click."
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", Color(0.74, 0.72, 0.68))
 	vbox.add_child(hint)
@@ -49,16 +57,32 @@ func _build_ui() -> void:
 
 func open_draft(sector_num: int, choices: Array[Dictionary]) -> void:
 	_current_choices = choices
-	_header_label.text = "SECTOR %d CLEARED (+25 HP) — CHOOSE A COMBAT RELIC" % sector_num
+	var med_heal: int = 25 + int(SaveManager.get_meta_bonuses().get("sector_heal_bonus", 0.0))
+	_header_label.text = "SECTOR %d CLEARED (+%d HP) — CHOOSE A COMBAT RELIC" % [sector_num, med_heal]
+
+	var counts: Dictionary = RelicDB.get_tag_counts(RunState.owned_relic_ids)
+	var parts: PackedStringArray = []
+	for tag in ["BALLISTIC", "VOLT", "THERMAL", "VANGUARD"]:
+		var n: int = int(counts.get(tag, 0))
+		var mark: String = " ★" if n >= 3 else ""
+		parts.append("[%s %d/3%s]" % [tag, mini(3, n), mark])
+	_synergy_label.text = "SYNERGY TRACKER:   " + "   ".join(parts)
+
 	for c in _cards_row.get_children():
 		c.queue_free()
 
 	for i in range(choices.size()):
 		var rel: Dictionary = choices[i]
+		var tag: String = str(rel.get("tag", "CORE"))
+		var cur_tag_n: int = int(counts.get(tag, 0))
+		var syn_hint: String = "  (UNLOCKS SET!)" if cur_tag_n == 2 else ""
+
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(260, 190)
+		btn.custom_minimum_size = Vector2(270, 210)
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD
-		btn.text = "[%d] %s\n%s\n\n%s" % [i + 1, str(rel["rarity"]), str(rel["name"]), str(rel["desc"])]
+		btn.text = "[%d] %s • [%s]%s\n%s\n\n%s" % [
+			i + 1, str(rel["rarity"]), tag, syn_hint, str(rel["name"]), str(rel["desc"])
+		]
 		var st := StyleBoxFlat.new()
 		st.bg_color = Color(0.11, 0.10, 0.11)
 		st.border_color = rel["accent"]

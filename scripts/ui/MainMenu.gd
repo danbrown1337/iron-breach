@@ -1,8 +1,11 @@
 class_name MainMenu
 extends Control
-## Steam-ready Title & Co-op Lobby UI (Solo, Host Steam/LAN Co-op, Join Lobby/IP, Retro Shader toggle).
+## Steam-ready Title & Co-op Lobby UI: Solo Deploy, Daily Seeded Breach, Armory Hub,
+## Host Steam P2P/LAN Co-op, Join Lobby/IP, and Retro Dither Shader toggle.
 
 signal solo_requested()
+signal daily_requested()
+signal armory_requested()
 signal host_coop_requested()
 signal join_coop_requested(target: String)
 signal launch_lobby_requested()
@@ -10,9 +13,11 @@ signal retro_toggled(enabled: bool)
 
 var _status_label: Label
 var _transport_badge: Label
+var _career_label: Label
 var _roster_label: Label
 var _join_input: LineEdit
 var _launch_btn: Button
+var _armory_btn: Button
 
 
 func _ready() -> void:
@@ -22,7 +27,9 @@ func _ready() -> void:
 	SteamNet.players_updated.connect(_on_players_updated)
 	SteamNet.lobby_ready.connect(_on_lobby_ready)
 	SteamNet.lobby_failed.connect(_on_lobby_failed)
+	SaveManager.save_updated.connect(_refresh_career)
 	_on_steam_status(SteamNet.steam_available, SteamNet.persona_name)
+	_refresh_career()
 
 
 func _build_ui() -> void:
@@ -36,22 +43,22 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 0)
+	panel.custom_minimum_size = Vector2(580, 0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.10, 0.095, 0.095, 0.96)
 	style.border_color = Color(0.85, 0.47, 0.04)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(8)
-	style.set_content_margin_all(26)
+	style.set_content_margin_all(24)
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 14)
+	vbox.add_theme_constant_override("separation", 12)
 	panel.add_child(vbox)
 
 	var sub := Label.new()
-	sub.text = "SECTOR 01 // NEO-RETRO ROGUELITE ARENA FPS"
+	sub.text = "NEO-RETRO SOLO & 4P CO-OP ROGUELITE ARENA FPS"
 	sub.add_theme_color_override("font_color", Color(0.96, 0.62, 0.04))
 	sub.add_theme_font_size_override("font_size", 12)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -69,9 +76,29 @@ func _build_ui() -> void:
 	_transport_badge.add_theme_font_size_override("font_size", 13)
 	vbox.add_child(_transport_badge)
 
+	_career_label = Label.new()
+	_career_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_career_label.add_theme_color_override("font_color", Color(0.96, 0.75, 0.25))
+	_career_label.add_theme_font_size_override("font_size", 12)
+	vbox.add_child(_career_label)
+
+	var primary_row := HBoxContainer.new()
+	primary_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(primary_row)
+
 	var solo_btn := _make_button("DEPLOY SOLO RUN", Color(0.85, 0.47, 0.04), Color(0.06, 0.05, 0.05))
+	solo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	solo_btn.pressed.connect(func() -> void: solo_requested.emit())
-	vbox.add_child(solo_btn)
+	primary_row.add_child(solo_btn)
+
+	var daily_btn := _make_button("DAILY BREACH (%s)" % RunState.get_today_daily_key(), Color(0.76, 0.18, 0.18), Color(0.98, 0.96, 0.95))
+	daily_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	daily_btn.pressed.connect(func() -> void: daily_requested.emit())
+	primary_row.add_child(daily_btn)
+
+	_armory_btn = _make_button("VANGUARD ARMORY (0 SCRAP)", Color(0.14, 0.36, 0.48), Color(0.96, 0.98, 1.0))
+	_armory_btn.pressed.connect(func() -> void: armory_requested.emit())
+	vbox.add_child(_armory_btn)
 
 	var host_btn := _make_button("HOST 2-4P CO-OP LOBBY (STEAM P2P / LAN)", Color(0.18, 0.21, 0.25), Color(0.95, 0.95, 0.95))
 	host_btn.pressed.connect(func() -> void: host_coop_requested.emit())
@@ -86,7 +113,7 @@ func _build_ui() -> void:
 	_join_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	join_row.add_child(_join_input)
 
-	var join_btn := _make_button("JOIN CO-OP", Color(0.14, 0.34, 0.48), Color(0.95, 0.98, 1.0))
+	var join_btn := _make_button("JOIN CO-OP", Color(0.16, 0.30, 0.42), Color(0.95, 0.98, 1.0))
 	join_btn.custom_minimum_size = Vector2(130, 38)
 	join_btn.pressed.connect(func() -> void: join_coop_requested.emit(_join_input.text))
 	join_row.add_child(join_btn)
@@ -115,14 +142,27 @@ func _build_ui() -> void:
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.add_theme_color_override("font_color", Color(0.75, 0.72, 0.68))
 	_status_label.add_theme_font_size_override("font_size", 12)
-	_status_label.text = "WASD Move • Mouse/Right-Stick Aim • Shift Dash • Space Jump • 1-3 Weapons"
+	_status_label.text = "WASD Move • LMB Fire • RMB Alt-Fire • Shift Dash • Space Jump • 1-4 Weapons"
 	vbox.add_child(_status_label)
+
+
+func _refresh_career() -> void:
+	if _career_label == null:
+		return
+	var scrap: int = SaveManager.get_scrap()
+	_armory_btn.text = "VANGUARD ARMORY — PERMANENT UPGRADES (%d SCRAP)" % scrap
+	_career_label.text = "HIGH SCORE: %d  |  BEST SECTOR: %d  |  ACHIEVEMENTS: %d/%d" % [
+		int(SaveManager.data.get("high_score", 0)),
+		int(SaveManager.data.get("best_sector", 0)),
+		SaveManager.get_unlocked_achievement_count(),
+		SaveManager.ACHIEVEMENTS.size(),
+	]
 
 
 func _make_button(label_text: String, bg_col: Color, fg_col: Color) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
-	btn.custom_minimum_size = Vector2(0, 42)
+	btn.custom_minimum_size = Vector2(0, 40)
 	var st := StyleBoxFlat.new()
 	st.bg_color = bg_col
 	st.set_corner_radius_all(5)

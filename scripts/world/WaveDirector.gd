@@ -71,12 +71,12 @@ func _process(delta: float) -> void:
 		clear_delay += delta
 		if clear_delay >= 1.1:
 			awaiting_draft = true
-			var choices: Array[Dictionary] = RelicDB.roll_draft(3)
+			var choices: Array[Dictionary] = RelicDB.roll_draft(3, RunState.run_rng)
 			sector_cleared.emit(RunState.sector, choices)
 
 
 func _spawn_random_enemy(sector: int, squad_size: int) -> void:
-	var r: float = randf()
+	var r: float = RunState.run_rng.randf()
 	var kind: String = "imp"
 	if sector >= 2 and r > 0.72:
 		kind = "brute"
@@ -93,8 +93,8 @@ func _spawn_enemy(kind: String, sector: int, squad_size: int) -> EnemyBase:
 	combat_root.add_child(enemy)
 
 	var spawns: Array[Vector3] = arena_gen.enemy_spawns
-	var pos: Vector3 = spawns[randi() % spawns.size()] if not spawns.is_empty() else Vector3(0.0, 1.0, -14.0)
-	enemy.global_position = pos + Vector3(randf_range(-1.2, 1.2), 0.0, randf_range(-1.2, 1.2))
+	var pos: Vector3 = spawns[RunState.run_rng.randi() % spawns.size()] if not spawns.is_empty() else Vector3(0.0, 1.0, -14.0)
+	enemy.global_position = pos + Vector3(RunState.run_rng.randf_range(-1.2, 1.2), 0.0, RunState.run_rng.randf_range(-1.2, 1.2))
 
 	enemy.died.connect(_on_enemy_died)
 	if kind == "boss":

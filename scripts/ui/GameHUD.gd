@@ -22,6 +22,9 @@ var _callout_timer: float = 0.0
 var _hitmarker_timer: float = 0.0
 var _flash_alpha: float = 0.0
 var _flash_color: Color = Color(0.85, 0.15, 0.15, 0.0)
+var _toast_panel: PanelContainer
+var _toast_label: Label
+var _toast_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -32,6 +35,7 @@ func _ready() -> void:
 	RunState.score_changed.connect(_on_score_changed)
 	RunState.sector_changed.connect(_on_sector_changed)
 	RunState.callout_triggered.connect(show_callout)
+	SaveManager.achievement_unlocked.connect(_on_achievement_unlocked)
 
 
 func _build_hud() -> void:
@@ -163,6 +167,29 @@ func _build_hud() -> void:
 		_weapon_labels.append(lbl)
 	update_weapon(0, "")
 
+	# Top-Right Achievement Unlock Toast Banner
+	_toast_panel = PanelContainer.new()
+	_toast_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_toast_panel.offset_left = -330
+	_toast_panel.offset_right = -18
+	_toast_panel.offset_top = 16
+	_toast_panel.offset_bottom = 86
+	_toast_panel.visible = false
+	var tst := StyleBoxFlat.new()
+	tst.bg_color = Color(0.10, 0.11, 0.12, 0.94)
+	tst.border_color = Color(0.96, 0.68, 0.10)
+	tst.set_border_width_all(2)
+	tst.set_corner_radius_all(6)
+	tst.set_content_margin_all(10)
+	_toast_panel.add_theme_stylebox_override("panel", tst)
+	add_child(_toast_panel)
+
+	_toast_label = Label.new()
+	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_toast_label.add_theme_color_override("font_color", Color(0.98, 0.84, 0.35))
+	_toast_label.add_theme_font_size_override("font_size", 12)
+	_toast_panel.add_child(_toast_label)
+
 
 func _make_bar(fill_color: Color, height: int) -> ProgressBar:
 	var bar := ProgressBar.new()
@@ -190,6 +217,10 @@ func _process(delta: float) -> void:
 	if _flash_alpha > 0.0:
 		_flash_alpha = maxf(0.0, _flash_alpha - delta * 1.6)
 		_flash_rect.color = Color(_flash_color.r, _flash_color.g, _flash_color.b, _flash_alpha)
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		_toast_panel.visible = _toast_timer > 0.0
+		_toast_panel.modulate.a = clampf(_toast_timer * 1.5, 0.0, 1.0)
 
 
 func update_vitals(hp: float, max_hp: float, armor: float, dash_ratio: float, quad_t: float, adren_t: float) -> void:
@@ -247,3 +278,9 @@ func _on_score_changed(score: int, kills: int, combo: int) -> void:
 
 func _on_sector_changed(sector: int, arena_name: String) -> void:
 	_sector_label.text = "SECTOR %d // %s" % [sector, arena_name]
+
+
+func _on_achievement_unlocked(_ach_id: String, title: String, desc: String) -> void:
+	_toast_label.text = "★ ACHIEVEMENT UNLOCKED\n%s — %s" % [title, desc]
+	_toast_panel.visible = true
+	_toast_timer = 3.6

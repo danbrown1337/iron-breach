@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/Main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/world/ArenaGenerator.gd" id="2_arena"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/ui/MainMenu.gd" id="5_menu"]
 [ext_resource type="Script" path="res://scripts/ui/GameHUD.gd" id="6_hud"]
 [ext_resource type="Script" path="res://scripts/ui/RelicDraftUI.gd" id="7_draft"]
+[ext_resource type="Script" path="res://scripts/ui/ArmoryUI.gd" id="8_armory"]
+[ext_resource type="Script" path="res://scripts/ui/RunSummaryUI.gd" id="9_summary"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_retro"]
 shader = ExtResource("4_shader")
@@ -63,6 +65,24 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("7_draft")
+
+[node name="RunSummaryUI" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("9_summary")
+
+[node name="ArmoryUI" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("8_armory")
 
 [node name="MainMenu" type="Control" parent="UILayer"]
 layout_mode = 3
