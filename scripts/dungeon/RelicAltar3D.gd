@@ -31,7 +31,7 @@ func setup(secret_mythic: bool = false) -> void:
 	bm.size = Vector3(1.6, 1.2, 1.6)
 	base.mesh = bm
 	var accent: Color = Color(0.98, 0.72, 0.14) if secret_mythic else Color(0.24, 0.78, 0.98)
-	base.material_override = PBRMaterialLib.get_gothic_stone(Color(0.16, 0.15, 0.18), accent)
+	base.material_override = PBRMaterialLib.get_gothic_stone(Color(0.86, 0.85, 0.88), accent)
 	base.position = Vector3(0.0, 0.6, 0.0)
 	add_child(base)
 

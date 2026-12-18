@@ -79,10 +79,21 @@ func configure(type_name: String, floor_num: int, player_count: int = 1) -> void
 	strafe_dir = -1.0 if randf() < 0.5 else 1.0
 
 
+const DEMON_SKIN_SHADER: Shader = preload("res://shaders/demon_skin.gdshader")
+
+var _body_shader_mat: ShaderMaterial = null
+var _left_arm: Node3D = null
+var _right_arm: Node3D = null
+var _left_leg: Node3D = null
+var _right_leg: Node3D = null
+var _anim_phase: float = 0.0
+
+
 func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 4
 	collision_mask = 1 | 4
+	_anim_phase = randf() * TAU
 	_build_sculpted_demon_rig()
 
 
@@ -93,30 +104,41 @@ func _build_sculpted_demon_rig() -> void:
 		visual.name = "Visual"
 		add_child(visual)
 
+	# 1. Drop-in high-poly .glb model override (res://assets/models/enemies/<archetype>.glb)
+	var custom_model: Node3D = AssetLoader.try_instantiate_model("res://assets/models/enemies/%s.glb" % archetype)
+	if custom_model != null:
+		visual.add_child(custom_model)
+		return
+
 	var d: Dictionary = ARCHETYPES.get(archetype, ARCHETYPES["imp"])
-	_body_mat = StandardMaterial3D.new()
-	_body_mat.albedo_color = d["body_color"]
-	_body_mat.roughness = 0.35 if archetype == "death_knight" else 0.62
-	_body_mat.metallic = 0.72 if archetype == "death_knight" else 0.14
+	var bc: Color = d["body_color"]
+	var gc: Color = d["glow_color"]
+
+	# Modern PBR Fresnel Demon Skin Shader with pulsing glowing veins!
+	_body_shader_mat = ShaderMaterial.new()
+	_body_shader_mat.shader = DEMON_SKIN_SHADER
+	_body_shader_mat.set_shader_parameter("base_color", Vector3(bc.r, bc.g, bc.b))
+	_body_shader_mat.set_shader_parameter("vein_color", Vector3(gc.r, gc.g, gc.b))
+	_body_shader_mat.set_shader_parameter("metallic_val", 0.78 if archetype == "death_knight" else 0.16)
+	_body_shader_mat.set_shader_parameter("roughness_val", 0.32 if archetype == "death_knight" else 0.54)
 
 	var horn_mat := StandardMaterial3D.new()
-	horn_mat.albedo_color = Color(0.84, 0.78, 0.68)
-	horn_mat.roughness = 0.55
+	horn_mat.albedo_color = Color(0.84, 0.76, 0.64)
+	horn_mat.roughness = 0.45
 
 	var glow_mat := StandardMaterial3D.new()
-	glow_mat.albedo_color = d["glow_color"]
+	glow_mat.albedo_color = gc
 	glow_mat.emission_enabled = true
-	glow_mat.emission = d["glow_color"]
-	glow_mat.emission_energy_multiplier = 3.8
+	glow_mat.emission = gc
+	glow_mat.emission_energy_multiplier = 4.2
 
 	if archetype == "cacodemon":
-		# Sculpted Floating Horned Eyeball Cacodemon!
 		var body := MeshInstance3D.new()
 		var sm := SphereMesh.new()
 		sm.radius = 0.72
 		sm.height = 1.44
 		body.mesh = sm
-		body.material_override = _body_mat
+		body.material_override = _body_shader_mat
 		body.position = Vector3(0.0, 1.0, 0.0)
 		visual.add_child(body)
 
@@ -129,64 +151,86 @@ func _build_sculpted_demon_rig() -> void:
 		eye.position = Vector3(0.0, 1.12, -0.60)
 		visual.add_child(eye)
 
-		# Crown of curved horns
 		for hx in [-0.45, 0.0, 0.45]:
 			var horn := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
 			cm.top_radius = 0.02
 			cm.bottom_radius = 0.11
-			cm.height = 0.55
+			cm.height = 0.62
 			horn.mesh = cm
 			horn.material_override = horn_mat
 			horn.position = Vector3(hx, 1.72, 0.0)
 			horn.rotation_degrees.z = -hx * 45.0
 			visual.add_child(horn)
 	else:
-		# Sculpted Gothic Demon / Quake Shambler / Death Knight humanoid
 		var torso := MeshInstance3D.new()
 		var tm := CapsuleMesh.new()
-		tm.radius = 0.44 if archetype == "shambler" else 0.36
+		tm.radius = 0.46 if archetype == "shambler" else 0.36
 		tm.height = 1.15
 		torso.mesh = tm
-		torso.material_override = _body_mat
+		torso.material_override = _body_shader_mat
 		torso.position = Vector3(0.0, 1.15, 0.0)
 		visual.add_child(torso)
 
-		# Broad demon shoulders / pauldrons
-		for sx in [-0.50, 0.50]:
+		# Articulated Clawed / Armored Arms
+		for side in [-1.0, 1.0]:
+			var arm_pivot := Node3D.new()
+			arm_pivot.position = Vector3(side * 0.54, 1.48, 0.0)
+			visual.add_child(arm_pivot)
 			var sh := MeshInstance3D.new()
 			var sm := SphereMesh.new()
 			sm.radius = 0.28 if archetype != "imp" else 0.20
 			sm.height = sm.radius * 2.0
 			sh.mesh = sm
-			sh.material_override = _body_mat
-			sh.position = Vector3(sx, 1.48, 0.0)
-			visual.add_child(sh)
+			sh.material_override = _body_shader_mat
+			arm_pivot.add_child(sh)
 
-		# Skull / Helm
+			var forearm := MeshInstance3D.new()
+			var fm := CapsuleMesh.new()
+			fm.radius = 0.14 if archetype != "shambler" else 0.20
+			fm.height = 0.85
+			forearm.mesh = fm
+			forearm.material_override = _body_shader_mat
+			forearm.position = Vector3(0.0, -0.35, -0.20)
+			forearm.rotation_degrees.x = 32.0
+			arm_pivot.add_child(forearm)
+
+			if side < 0.0:
+				_left_arm = arm_pivot
+			else:
+				_right_arm = arm_pivot
+
+		if (archetype == "death_knight" or archetype == "boss") and _right_arm != null:
+			var blade := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.10, 1.55, 0.20)
+			blade.mesh = bm
+			blade.material_override = glow_mat
+			blade.position = Vector3(0.08, -0.35, -0.65)
+			blade.rotation_degrees.x = -48.0
+			_right_arm.add_child(blade)
+
 		var head := MeshInstance3D.new()
 		var hm := SphereMesh.new()
 		hm.radius = 0.28
 		hm.height = 0.56
 		head.mesh = hm
-		head.material_override = _body_mat
+		head.material_override = _body_shader_mat
 		head.position = Vector3(0.0, 1.88, -0.04)
 		visual.add_child(head)
 
-		# Curved Demon Horns!
 		for hx in [-0.24, 0.24]:
 			var horn := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
 			cm.top_radius = 0.02
 			cm.bottom_radius = 0.09
-			cm.height = 0.58 if (archetype == "boss" or archetype == "shambler") else 0.38
+			cm.height = 0.65 if (archetype == "boss" or archetype == "shambler") else 0.42
 			horn.mesh = cm
 			horn.material_override = horn_mat
-			horn.position = Vector3(hx, 2.18, 0.0)
+			horn.position = Vector3(hx, 2.20, 0.0)
 			horn.rotation_degrees.z = -hx * 95.0
 			visual.add_child(horn)
 
-		# Glowing Eyes / Visor
 		var eye := MeshInstance3D.new()
 		var em := BoxMesh.new()
 		em.size = Vector3(0.38, 0.10, 0.14)
@@ -195,27 +239,23 @@ func _build_sculpted_demon_rig() -> void:
 		eye.position = Vector3(0.0, 1.92, -0.24)
 		visual.add_child(eye)
 
-		# Glowing Rune Greatsword for Death Knight!
-		if archetype == "death_knight" or archetype == "boss":
-			var blade := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.10, 1.45, 0.20)
-			blade.mesh = bm
-			blade.material_override = glow_mat
-			blade.position = Vector3(0.66, 1.35, -0.45)
-			blade.rotation_degrees.x = -35.0
-			visual.add_child(blade)
-
-		# Legs
-		for lx in [-0.22, 0.22]:
+		# Articulated Striding Legs
+		for side in [-1.0, 1.0]:
+			var leg_pivot := Node3D.new()
+			leg_pivot.position = Vector3(side * 0.22, 0.72, 0.0)
+			visual.add_child(leg_pivot)
 			var leg := MeshInstance3D.new()
 			var lm := CapsuleMesh.new()
 			lm.radius = 0.16
 			lm.height = 0.78
 			leg.mesh = lm
-			leg.material_override = _body_mat
-			leg.position = Vector3(lx, 0.39, 0.0)
-			visual.add_child(leg)
+			leg.material_override = _body_shader_mat
+			leg.position = Vector3(0.0, -0.35, 0.0)
+			leg_pivot.add_child(leg)
+			if side < 0.0:
+				_left_leg = leg_pivot
+			else:
+				_right_leg = leg_pivot
 
 
 func _physics_process(delta: float) -> void:
@@ -223,14 +263,21 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if flash_timer > 0.0:
-		flash_timer -= delta
-		if flash_timer <= 0.0 and _body_mat:
-			_body_mat.albedo_color = Color(0.35, 0.78, 0.98) if chill_timer > 0.0 else _base_body_color
-
+		flash_timer = maxf(0.0, flash_timer - delta)
 	if chill_timer > 0.0:
-		chill_timer -= delta
-		if chill_timer <= 0.0 and flash_timer <= 0.0 and _body_mat:
-			_body_mat.albedo_color = _base_body_color
+		chill_timer = maxf(0.0, chill_timer - delta)
+	if _body_shader_mat != null:
+		_body_shader_mat.set_shader_parameter("hit_flash", clampf(flash_timer * 9.0, 0.0, 1.0))
+		_body_shader_mat.set_shader_parameter("chill_amount", 1.0 if chill_timer > 0.0 else 0.0)
+
+	# Articulated procedural walk & combat stride animation!
+	var spd_2d: float = Vector2(velocity.x, velocity.z).length()
+	_anim_phase += delta * (2.5 + spd_2d * 1.4)
+	var swing: float = sin(_anim_phase) * minf(0.65, 0.12 + spd_2d * 0.09)
+	if _left_leg: _left_leg.rotation.x = swing
+	if _right_leg: _right_leg.rotation.x = -swing
+	if _left_arm: _left_arm.rotation.x = -swing * 0.85
+	if _right_arm: _right_arm.rotation.x = swing * 0.85
 
 	if not SteamNet.is_host():
 		return
@@ -374,9 +421,9 @@ func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_pee
 
 	hp -= final_dmg
 	knockback_vel += knockback * (0.25 if is_boss_tier else 0.75)
-	flash_timer = 0.11
-	if _body_mat:
-		_body_mat.albedo_color = Color(1.0, 0.96, 0.92)
+	flash_timer = 0.14
+	if _body_shader_mat != null:
+		_body_shader_mat.set_shader_parameter("hit_flash", 1.0)
 
 	if can_trigger_chill and int(mods.get("cryo_level", 0)) > 0:
 		chill_timer = 2.5 + float(mods["cryo_level"]) * 0.6

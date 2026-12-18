@@ -36,7 +36,7 @@ func setup(p_id: String, p_label: String, req_locks: int, width: float = 5.6, he
 	var bm := BoxMesh.new()
 	bm.size = Vector3(width, height, 1.0)
 	mi.mesh = bm
-	mi.material_override = PBRMaterialLib.get_carved_iron(Color(0.14, 0.13, 0.14))
+	mi.material_override = PBRMaterialLib.get_carved_iron(Color(0.84, 0.82, 0.85))
 	add_child(mi)
 
 	# Glowing arcane rune seal medallion on both faces

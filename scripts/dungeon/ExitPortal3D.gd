@@ -31,7 +31,7 @@ func _ready() -> void:
 	tm.outer_radius = 2.1
 	_ring = MeshInstance3D.new()
 	_ring.mesh = tm
-	_ring.material_override = PBRMaterialLib.get_carved_iron(Color(0.18, 0.16, 0.18), Color(0.95, 0.45, 0.10))
+	_ring.material_override = PBRMaterialLib.get_carved_iron(Color(0.84, 0.82, 0.86), Color(0.95, 0.45, 0.10))
 	_ring.rotation_degrees.x = 90.0
 	_ring.position = Vector3(0.0, 2.2, 0.0)
 	add_child(_ring)

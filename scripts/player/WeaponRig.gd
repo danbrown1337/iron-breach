@@ -39,51 +39,70 @@ func _ready() -> void:
 
 	_muzzle_light = OmniLight3D.new()
 	_muzzle_light.position = Vector3(0.0, 0.05, -0.62)
-	_muzzle_light.omni_range = 9.0
+	_muzzle_light.omni_range = 10.0
 	_muzzle_light.light_energy = 0.0
 	add_child(_muzzle_light)
+
+	# Tactical shoulder/weapon flashlight to catch 1024x1024 stone normals & wet puddles!
+	var lamp := SpotLight3D.new()
+	lamp.position = Vector3(-0.18, 0.14, -0.25)
+	lamp.light_color = Color(1.0, 0.94, 0.84)
+	lamp.light_energy = 2.4
+	lamp.light_volumetric_fog_energy = 1.6
+	lamp.spot_range = 24.0
+	lamp.spot_angle = 44.0
+	lamp.shadow_enabled = true
+	add_child(lamp)
 
 	select_weapon(0)
 
 
 func _build_pbr_viewmodels() -> void:
-	var steel := PBRMaterialLib.get_carved_iron(Color(0.22, 0.23, 0.26))
-	var dark_iron := PBRMaterialLib.get_carved_iron(Color(0.11, 0.11, 0.13))
+	var steel := PBRMaterialLib.get_carved_iron(Color(0.90, 0.92, 0.96))
+	var dark_iron := PBRMaterialLib.get_carved_iron(Color(0.64, 0.65, 0.70))
 	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.32, 0.17, 0.09)
-	wood.roughness = 0.72
+	wood.albedo_color = Color(0.40, 0.22, 0.12)
+	wood.roughness = 0.62
 
-	# [0] SUPER SHOTGUN
-	var sg := Node3D.new()
-	_add_cyl(sg, Vector3(-0.042, 0.025, -0.20), 0.028, 0.64, steel)
-	_add_cyl(sg, Vector3( 0.042, 0.025, -0.20), 0.028, 0.64, steel)
-	_add_box(sg, Vector3(0.0, -0.04, 0.02), Vector3(0.15, 0.09, 0.36), wood)
-	_add_box(sg, Vector3(0.0, 0.058, -0.46), Vector3(0.018, 0.018, 0.03), PBRMaterialLib.get_carved_iron(Color(0.95, 0.55, 0.1), Color(1.0, 0.6, 0.12)))
+	# [0] SUPER SHOTGUN (or drop-in res://assets/models/weapons/super_shotgun.glb)
+	var sg: Node3D = AssetLoader.try_instantiate_model("res://assets/models/weapons/super_shotgun.glb")
+	if sg == null:
+		sg = Node3D.new()
+		_add_cyl(sg, Vector3(-0.042, 0.025, -0.20), 0.028, 0.64, steel)
+		_add_cyl(sg, Vector3( 0.042, 0.025, -0.20), 0.028, 0.64, steel)
+		_add_box(sg, Vector3(0.0, -0.04, 0.02), Vector3(0.15, 0.09, 0.36), wood)
+		_add_box(sg, Vector3(0.0, 0.058, -0.46), Vector3(0.018, 0.018, 0.03), PBRMaterialLib.get_carved_iron(Color(0.95, 0.65, 0.25), Color(1.0, 0.6, 0.12)))
 	add_child(sg)
 	_models.append(sg)
 
-	# [1] QUAKE SUPER NAILGUN (4-barrel rotary perforated dark-iron spike cannon)
-	var ng := Node3D.new()
-	_add_box(ng, Vector3(0.0, 0.0, -0.04), Vector3(0.16, 0.15, 0.36), dark_iron)
-	for ox in [-0.04, 0.04]:
-		for oy in [-0.035, 0.035]:
-			_add_cyl(ng, Vector3(ox, oy, -0.34), 0.018, 0.44, steel)
-	_add_box(ng, Vector3(0.0, 0.085, -0.10), Vector3(0.07, 0.03, 0.22), PBRMaterialLib.get_carved_iron(Color(0.18, 0.22, 0.28), Color(0.24, 0.80, 1.0)))
+	# [1] QUAKE SUPER NAILGUN (or drop-in res://assets/models/weapons/super_nailgun.glb)
+	var ng: Node3D = AssetLoader.try_instantiate_model("res://assets/models/weapons/super_nailgun.glb")
+	if ng == null:
+		ng = Node3D.new()
+		_add_box(ng, Vector3(0.0, 0.0, -0.04), Vector3(0.16, 0.15, 0.36), dark_iron)
+		for ox in [-0.04, 0.04]:
+			for oy in [-0.035, 0.035]:
+				_add_cyl(ng, Vector3(ox, oy, -0.34), 0.018, 0.44, steel)
+		_add_box(ng, Vector3(0.0, 0.085, -0.10), Vector3(0.07, 0.03, 0.22), PBRMaterialLib.get_carved_iron(Color(0.55, 0.72, 0.85), Color(0.24, 0.80, 1.0)))
 	add_child(ng)
 	_models.append(ng)
 
-	# [2] RUNIC RAILGUN
-	var rg := Node3D.new()
-	_add_box(rg, Vector3(-0.062, 0.0, -0.22), Vector3(0.045, 0.085, 0.78), steel)
-	_add_box(rg, Vector3( 0.062, 0.0, -0.22), Vector3(0.045, 0.085, 0.78), steel)
-	_add_box(rg, Vector3(0.0, 0.0, -0.20), Vector3(0.045, 0.04, 0.68), PBRMaterialLib.get_carved_iron(Color(0.5, 0.1, 0.1), Color(1.0, 0.26, 0.22)))
+	# [2] RUNIC RAILGUN (or drop-in res://assets/models/weapons/runic_railgun.glb)
+	var rg: Node3D = AssetLoader.try_instantiate_model("res://assets/models/weapons/runic_railgun.glb")
+	if rg == null:
+		rg = Node3D.new()
+		_add_box(rg, Vector3(-0.062, 0.0, -0.22), Vector3(0.045, 0.085, 0.78), steel)
+		_add_box(rg, Vector3( 0.062, 0.0, -0.22), Vector3(0.045, 0.085, 0.78), steel)
+		_add_box(rg, Vector3(0.0, 0.0, -0.20), Vector3(0.045, 0.04, 0.68), PBRMaterialLib.get_carved_iron(Color(0.85, 0.35, 0.35), Color(1.0, 0.26, 0.22)))
 	add_child(rg)
 	_models.append(rg)
 
-	# [3] HELLFIRE ROCKET LAUNCHER
-	var rl := Node3D.new()
-	_add_cyl(rl, Vector3(0.02, 0.02, -0.18), 0.095, 0.74, dark_iron)
-	_add_cyl(rl, Vector3(0.02, 0.02, -0.48), 0.11, 0.12, PBRMaterialLib.get_carved_iron(Color(0.65, 0.28, 0.08), Color(1.0, 0.45, 0.10)))
+	# [3] HELLFIRE ROCKET LAUNCHER (or drop-in res://assets/models/weapons/rocket_launcher.glb)
+	var rl: Node3D = AssetLoader.try_instantiate_model("res://assets/models/weapons/rocket_launcher.glb")
+	if rl == null:
+		rl = Node3D.new()
+		_add_cyl(rl, Vector3(0.02, 0.02, -0.18), 0.095, 0.74, dark_iron)
+		_add_cyl(rl, Vector3(0.02, 0.02, -0.48), 0.11, 0.12, PBRMaterialLib.get_carved_iron(Color(0.92, 0.55, 0.25), Color(1.0, 0.45, 0.10)))
 	add_child(rl)
 	_models.append(rl)
 

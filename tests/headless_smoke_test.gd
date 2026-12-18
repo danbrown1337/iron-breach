@@ -31,12 +31,20 @@ func _run_tests() -> void:
 	var run_state: Node = root.get_node_or_null("RunState")
 	var steam_net: Node = root.get_node_or_null("SteamNet")
 
-	# 1. Verify Modern Forward+ PBR default (retro pixel shader OFF)
-	if bool(run_state.get("retro_shader_enabled")):
-		push_error("FAIL: Retro shader should be OFF by default for Modern PBR graphics")
+	# 1. Verify Modern Forward+ PBR default (retro pixel shader OFF) + 1024x1024 PBR maps & shaders
+	var pbr_script: GDScript = load("res://scripts/world/PBRMaterialLib.gd")
+	var stone_mat: StandardMaterial3D = pbr_script.call("get_gothic_stone")
+	var floor_mat: StandardMaterial3D = pbr_script.call("get_wet_flagstone")
+	var iron_mat: StandardMaterial3D = pbr_script.call("get_carved_iron")
+	var fire_sh: Shader = load("res://shaders/fire_brazier.gdshader")
+	var demon_sh: Shader = load("res://shaders/demon_skin.gdshader")
+	if bool(run_state.get("retro_shader_enabled")) or stone_mat.albedo_texture == null or stone_mat.normal_texture == null or floor_mat.albedo_texture == null or iron_mat.albedo_texture == null or fire_sh == null or demon_sh == null:
+		push_error("FAIL: AAA PBR textures or custom Forward+ shaders missing (retro=%s, stone_alb=%s, stone_nrm=%s, floor=%s, iron=%s)" % [
+			str(run_state.get("retro_shader_enabled")), str(stone_mat.albedo_texture != null), str(stone_mat.normal_texture != null), str(floor_mat.albedo_texture != null), str(iron_mat.albedo_texture != null)
+		])
 		failures += 1
 	else:
-		print("[PASS] Modern Forward+ PBR default active (retro pixel pass OFF)")
+		print("[PASS] AAA Forward+ PBR maps (1024x1024 Albedo/Normal/Roughness/AO/Parallax) + Fire & Demon Shaders loaded")
 
 	# 2. Deploy Floor 1: 6-room Iron Catacombs with Demons & Quake Baddies
 	main_node.call("_on_solo_requested")

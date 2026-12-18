@@ -28,7 +28,7 @@ func _ready() -> void:
 	var bm := BoxMesh.new()
 	bm.size = Vector3(1.4, 1.25, 1.4)
 	base.mesh = bm
-	base.material_override = PBRMaterialLib.get_gothic_stone(Color(0.20, 0.20, 0.22), Color(0.22, 0.92, 0.56))
+	base.material_override = PBRMaterialLib.get_gothic_stone(Color(0.86, 0.86, 0.88), Color(0.22, 0.92, 0.56))
 	base.position = Vector3(0.0, 0.625, 0.0)
 	add_child(base)
 
