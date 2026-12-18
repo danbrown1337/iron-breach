@@ -22,15 +22,18 @@ A **Neo-Retro Solo & 2–4 Player Steam P2P Co-op Roguelite Arena FPS** built in
 - `scripts/autoload/SteamNet.gd` — Dual-transport Steam P2P + ENet LAN multiplayer lobby manager
 - `scripts/autoload/RelicDB.gd` — **25 build-breaking relics** across **4 Synergy Sets** (`BALLISTIC`, `VOLT`, `THERMAL`, `VANGUARD`) with automatic 3-piece Set Bonuses (`LEAD STORM`, `STORM SURGE`, `MELTDOWN`, `APEX PROTOCOL`)
 - `scripts/autoload/RunState.gd` — Authoritative run state, deterministic **Daily Seeded Breach** mode, combo callouts & Scrap Core payouts
-- `scripts/autoload/AudioSynth.gd` — Procedural PCM retro weapon/rocket/explosion SFX bank
-- `scripts/player/PlayerController.gd` — Quake air-strafe/bunny-hop physics, **Phantom Double-Jump**, **Tesla Dash Surge**, Rocket-Jumping, Dash i-frames, Steam Deck gamepad look, & **Co-op Downed/Revive Beacons**
-- `scripts/player/WeaponRig.gd` — 4 modular 3D weapons with Right-Click Alt-Fires:
+- `scripts/autoload/AudioSynth.gd` — Procedural PCM retro weapon SFX bank + **looping D-Phrygian industrial combat music** with independent SFX/Music volume controls
+- `scripts/player/PlayerController.gd` — Quake air-strafe/bunny-hop physics, **Phantom Double-Jump**, **Tesla Dash Surge**, Rocket-Jumping, **Camera Screen Shake**, **Steam Deck Gyro Fine-Aim**, & **Co-op Downed/Revive Beacons**
+- `scripts/player/WeaponRig.gd` — **6 modular 3D weapons** with Right-Click Alt-Fires:
   - `[1]` **SG-88 Super Shotgun** (Alt: Double-Barrel Meatshot)
   - `[2]` **MK-IV Plasma Carbine** (Alt: 5-Bolt Plasma Nova Fan)
   - `[3]` **Q-9 Railgun** (Alt: 1.5x Overcharged Super Beam)
-  - `[4]` **M-12 Rocket Launcher** (Alt: Mid-Air Airburst Detonation + Cluster Warheads + Quake Rocket-Jumping)
-- `scripts/enemies/EnemyBase.gd` — 5 host-authoritative archetypes (`imp`, `trooper`, `brute`, `drone`, `boss` Warden-09) with `MultiplayerSynchronizer` & Pyroclasm death bursts
-- `scripts/ui/ArmoryUI.gd`, `scripts/ui/RunSummaryUI.gd`, `scripts/ui/GameHUD.gd` — Permanent Upgrade Hub, Post-Run Debrief & live Steam Achievement unlock toasts
+  - `[4]` **M-12 Rocket Launcher** (Alt: Mid-Air Airburst + Cluster Warheads + Quake Rocket-Jumping)
+  - `[5]` **FK-7 Flak Cannon** (Primary: 7 bouncing shrapnel shards; Alt: Gravity-arcing bursting Flak Shell)
+  - `[6]` **VOLT-X Lightning Gun** (Primary: Quake III tracking Shaft beam; Alt: Drifting Ball Lightning Orb)
+- `scripts/combat/GibBurst3D.gd` & `scripts/combat/DamageNumber3D.gd` — Bouncing 3D enemy hit-sparks/gib cubes & billboarded floating 3D damage popups
+- `scripts/enemies/EnemyBase.gd` & `scripts/world/ArenaHazard3D.gd` — 7 hostile archetypes including **Iron Dreadnought** & **Void Stalker** Mini-Bosses + **Warden-09** Boss, plus **Biome 2 Sweeping Laser Grids** & **Biome 3 Patrolling Molten Pylons**
+- `scripts/ui/ArmoryUI.gd`, `scripts/ui/SettingsUI.gd`, `scripts/ui/RunSummaryUI.gd`, `scripts/ui/GameHUD.gd` — Permanent Upgrade Hub, Settings/Steam Deck Config (FOV, Sensitivity, Audio sliders, Shake & Gyro toggles), Post-Run Debrief, and live Achievement unlock toasts
 - `shaders/retro_dither_post.gdshader` — Toggleable *Prodeus/Ultrakill*-style Bayer dither & quantization pass
 - `marketing/steam_capsule_keyart.jpg` — Steam Store Header Capsule concept art
 - `docs/LEVEL_PIPELINE.md` — TrenchBroom + FuncGodot handcrafted arena workflow

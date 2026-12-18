@@ -21,6 +21,8 @@ var bosses_slain: int = 0
 var combo: int = 0
 var combo_timer: float = 0.0
 var retro_shader_enabled: bool = true
+var screen_shake_enabled: bool = true
+var gyro_aim_enabled: bool = false
 var mouse_sensitivity: float = 0.0024
 var base_fov: float = 95.0
 
@@ -30,7 +32,37 @@ var mods: Dictionary = {}
 
 
 func _ready() -> void:
+	_load_user_settings()
 	reset_run(false)
+
+
+func _load_user_settings() -> void:
+	var s: Dictionary = SaveManager.get_settings()
+	base_fov = float(s.get("fov", 95.0))
+	mouse_sensitivity = float(s.get("sensitivity", 0.0024))
+	retro_shader_enabled = bool(s.get("retro_shader", true))
+	screen_shake_enabled = bool(s.get("screen_shake", true))
+	gyro_aim_enabled = bool(s.get("gyro_aim", false))
+
+
+func apply_setting(key: String, value: Variant) -> void:
+	SaveManager.update_setting(key, value)
+	match key:
+		"fov":
+			base_fov = float(value)
+		"sensitivity":
+			mouse_sensitivity = float(value)
+		"retro_shader":
+			retro_shader_enabled = bool(value)
+		"screen_shake":
+			screen_shake_enabled = bool(value)
+		"gyro_aim":
+			gyro_aim_enabled = bool(value)
+		"sfx_volume":
+			AudioSynth.set_sfx_volume(float(value))
+		"music_volume":
+			AudioSynth.set_music_volume(float(value))
+			AudioSynth.set_music_playing(in_run and float(value) > 0.01)
 
 
 func _process(delta: float) -> void:

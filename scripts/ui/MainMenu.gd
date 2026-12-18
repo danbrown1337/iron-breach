@@ -6,6 +6,7 @@ extends Control
 signal solo_requested()
 signal daily_requested()
 signal armory_requested()
+signal settings_requested()
 signal host_coop_requested()
 signal join_coop_requested(target: String)
 signal launch_lobby_requested()
@@ -96,9 +97,19 @@ func _build_ui() -> void:
 	daily_btn.pressed.connect(func() -> void: daily_requested.emit())
 	primary_row.add_child(daily_btn)
 
+	var util_row := HBoxContainer.new()
+	util_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(util_row)
+
 	_armory_btn = _make_button("VANGUARD ARMORY (0 SCRAP)", Color(0.14, 0.36, 0.48), Color(0.96, 0.98, 1.0))
+	_armory_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_armory_btn.pressed.connect(func() -> void: armory_requested.emit())
-	vbox.add_child(_armory_btn)
+	util_row.add_child(_armory_btn)
+
+	var settings_btn := _make_button("SETTINGS / DECK", Color(0.24, 0.25, 0.28), Color(0.96, 0.96, 0.96))
+	settings_btn.custom_minimum_size = Vector2(165, 40)
+	settings_btn.pressed.connect(func() -> void: settings_requested.emit())
+	util_row.add_child(settings_btn)
 
 	var host_btn := _make_button("HOST 2-4P CO-OP LOBBY (STEAM P2P / LAN)", Color(0.18, 0.21, 0.25), Color(0.95, 0.95, 0.95))
 	host_btn.pressed.connect(func() -> void: host_coop_requested.emit())

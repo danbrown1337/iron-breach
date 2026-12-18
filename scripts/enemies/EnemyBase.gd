@@ -8,32 +8,43 @@ signal boss_hp_changed(hp: float, max_hp: float)
 const ARCHETYPES: Dictionary = {
 	"imp": {
 		"hp": 60.0, "speed": 6.4, "scale": 1.0, "hover": 0.0,
-		"atk_cd": 1.45, "dmg": 11.0, "score": 120,
+		"atk_cd": 1.45, "dmg": 11.0, "score": 120, "label": "SKITTER IMP",
 		"body_color": Color(0.62, 0.11, 0.11), "glow_color": Color(0.98, 0.78, 0.16),
 	},
 	"trooper": {
 		"hp": 90.0, "speed": 5.0, "scale": 1.08, "hover": 0.0,
-		"atk_cd": 1.50, "dmg": 12.0, "score": 160,
+		"atk_cd": 1.50, "dmg": 12.0, "score": 160, "label": "IRON TROOPER",
 		"body_color": Color(0.32, 0.34, 0.38), "glow_color": Color(0.97, 0.45, 0.09),
 	},
 	"brute": {
 		"hp": 210.0, "speed": 4.4, "scale": 1.45, "hover": 0.0,
-		"atk_cd": 1.15, "dmg": 22.0, "score": 300,
+		"atk_cd": 1.15, "dmg": 22.0, "score": 300, "label": "BREACHER BRUTE",
 		"body_color": Color(0.36, 0.19, 0.13), "glow_color": Color(0.95, 0.25, 0.15),
 	},
 	"drone": {
 		"hp": 75.0, "speed": 5.8, "scale": 0.9, "hover": 2.4,
-		"atk_cd": 1.35, "dmg": 13.0, "score": 180,
+		"atk_cd": 1.35, "dmg": 13.0, "score": 180, "label": "PHANTOM DRONE",
 		"body_color": Color(0.18, 0.24, 0.33), "glow_color": Color(0.96, 0.24, 0.36),
+	},
+	"dreadnought": {
+		"hp": 420.0, "speed": 3.9, "scale": 1.72, "hover": 0.0,
+		"atk_cd": 0.92, "dmg": 16.0, "score": 720, "label": "IRON DREADNOUGHT [MINI-BOSS]",
+		"body_color": Color(0.24, 0.26, 0.30), "glow_color": Color(0.98, 0.62, 0.08),
+	},
+	"stalker": {
+		"hp": 330.0, "speed": 7.6, "scale": 1.35, "hover": 0.0,
+		"atk_cd": 0.78, "dmg": 14.0, "score": 680, "label": "VOID STALKER [MINI-BOSS]",
+		"body_color": Color(0.16, 0.18, 0.22), "glow_color": Color(0.22, 0.85, 0.98),
 	},
 	"boss": {
 		"hp": 840.0, "speed": 3.8, "scale": 2.1, "hover": 0.0,
-		"atk_cd": 1.0, "dmg": 18.0, "score": 1500,
+		"atk_cd": 1.0, "dmg": 18.0, "score": 1500, "label": "WARDEN-09 // ARENA TITAN",
 		"body_color": Color(0.28, 0.06, 0.06), "glow_color": Color(0.98, 0.68, 0.10),
 	},
 }
 
 @export var archetype: String = "imp"
+var is_boss_tier: bool = false
 
 var hp: float = 60.0
 var max_hp: float = 60.0
@@ -55,6 +66,7 @@ var _base_body_color: Color = Color.DARK_RED
 
 func configure(type_name: String, sector: int, player_count: int = 1) -> void:
 	archetype = type_name if ARCHETYPES.has(type_name) else "imp"
+	is_boss_tier = archetype == "boss" or archetype == "dreadnought" or archetype == "stalker"
 	var d: Dictionary = ARCHETYPES[archetype]
 	var sector_scale: float = 1.0 + float(sector - 1) * 0.24
 	var coop_scale: float = 1.0 + float(maxi(0, player_count - 1)) * 0.45
@@ -237,18 +249,18 @@ func _physics_process(delta: float) -> void:
 func _fire_at(aim_pos: Vector3) -> void:
 	var origin: Vector3 = global_position + Vector3(0.0, 1.3 * scale.y, 0.0)
 	var base_dir: Vector3 = (aim_pos - origin).normalized()
-	var shots: int = 3 if archetype == "boss" else 1
-	var speed: float = 20.0 if archetype == "drone" else (16.5 if archetype == "boss" else 14.5)
-	var col: Color = Color(0.96, 0.24, 0.36) if archetype == "drone" else Color(0.98, 0.45, 0.09)
+	var shots: int = 3 if archetype == "boss" else (2 if archetype == "dreadnought" else 1)
+	var speed: float = 22.0 if (archetype == "drone" or archetype == "stalker") else (16.5 if archetype == "boss" else 15.0)
+	var col: Color = Color(0.22, 0.85, 0.98) if archetype == "stalker" else (Color(0.96, 0.24, 0.36) if archetype == "drone" else Color(0.98, 0.45, 0.09))
 
 	for s in range(shots):
-		var yaw_off: float = float(s - 1) * 0.18 if shots == 3 else randf_range(-0.04, 0.04)
+		var yaw_off: float = float(s - 1) * 0.18 if shots == 3 else (float(s * 2 - 1) * 0.10 if shots == 2 else randf_range(-0.04, 0.04))
 		var shot_dir: Vector3 = base_dir.rotated(Vector3.UP, yaw_off)
 		var proj := Projectile3D.new()
 		proj.is_player_owned = false
 		proj.damage = attack_damage
 		proj.projectile_color = col
-		proj.radius = 0.32 if archetype == "boss" else 0.22
+		proj.radius = 0.32 if is_boss_tier else 0.22
 		proj.velocity = shot_dir * speed
 		get_parent().add_child(proj)
 		proj.global_position = origin + shot_dir * 0.7
@@ -259,17 +271,15 @@ func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_pee
 		return false
 	var mods: Dictionary = RunState.mods
 	var final_dmg: float = amount
-	# Executioner Slugs bonus below 45% HP
 	var exec_b: float = float(mods.get("execute_bonus", 0.0))
 	if exec_b > 0.0 and (hp / maxf(1.0, max_hp)) <= 0.45:
 		final_dmg *= (1.0 + exec_b)
-	# Titan-Bane Core bonus vs Brutes & Warden-09 Boss
 	var boss_b: float = float(mods.get("boss_hunter_bonus", 0.0))
-	if boss_b > 0.0 and (archetype == "brute" or archetype == "boss"):
+	if boss_b > 0.0 and (archetype == "brute" or is_boss_tier):
 		final_dmg *= (1.0 + boss_b)
 
 	hp -= final_dmg
-	knockback_vel += knockback * (0.25 if archetype == "boss" else 0.75)
+	knockback_vel += knockback * (0.25 if is_boss_tier else 0.75)
 	flash_timer = 0.11
 	if _body_mat:
 		_body_mat.albedo_color = Color(1.0, 0.96, 0.92)
@@ -277,16 +287,26 @@ func apply_damage(amount: float, knockback: Vector3 = Vector3.ZERO, attacker_pee
 	if can_trigger_chill and int(mods.get("cryo_level", 0)) > 0:
 		chill_timer = 2.5 + float(mods["cryo_level"]) * 0.6
 
-	if archetype == "boss":
+	# 3D Floating Damage Number + Hit Spark Burst
+	if get_parent():
+		var is_heavy: bool = final_dmg >= 75.0
+		var num_col: Color = Color(1.0, 0.78, 0.16) if is_heavy else (Color(0.42, 0.92, 1.0) if chill_timer > 0.0 else Color(0.98, 0.96, 0.92))
+		DamageNumber3D.spawn(get_parent(), global_position + Vector3(0.0, 2.0 * scale.y, 0.0), final_dmg, is_heavy, num_col)
+		GibBurst3D.spawn(get_parent(), global_position + Vector3(0.0, 1.1 * scale.y, 0.0), 4, _base_body_color, Color(0.98, 0.62, 0.10), 6.0, 0.14)
+
+	if is_boss_tier:
 		boss_hp_changed.emit(maxf(0.0, hp), max_hp)
 
 	if hp <= 0.0:
 		_dead = true
 		AudioSynth.play("kill")
+		if get_parent():
+			var gib_count: int = 18 if is_boss_tier else 10
+			GibBurst3D.spawn(get_parent(), global_position + Vector3(0.0, 1.1 * scale.y, 0.0), gib_count, _base_body_color, Color(0.98, 0.35, 0.08), 10.5, 0.24 if is_boss_tier else 0.19)
 		RunState.register_kill(score_value, archetype == "boss")
 		_maybe_pyroclasm_burst(attacker_peer)
 		_maybe_drop_pickup()
-		died.emit(self, archetype == "boss", score_value)
+		died.emit(self, is_boss_tier, score_value)
 		queue_free()
 		return true
 

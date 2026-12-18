@@ -1,10 +1,11 @@
 class_name WaveDirector
 extends Node
 ## Host-authoritative Sector & Wave Director with 1-4 player co-op scaling,
-## Warden-09 Boss waves every 3rd sector, and between-sector Roguelite Relic Draft triggers.
+## Mini-Boss encounters (Dreadnought / Void Stalker) on Sectors 2/4/5+,
+## Warden-09 Titan Boss every 3rd sector, and between-sector Roguelite Relic Draft triggers.
 
 signal wave_status_changed(remaining_hostiles: int)
-signal boss_status_changed(active: bool, hp: float, max_hp: float)
+signal boss_status_changed(active: bool, hp: float, max_hp: float, boss_label: String)
 signal sector_cleared(sector_num: int, choices: Array[Dictionary])
 
 const ENEMY_SCENE: PackedScene = preload("res://scenes/Enemy.tscn")
@@ -40,9 +41,16 @@ func start_sector(sector_num: int) -> Dictionary:
 
 	if sector_num % 3 == 0:
 		_spawn_enemy("boss", sector_num, squad_size)
+		AudioSynth.play("miniboss")
 		RunState.trigger_callout("BOSS SECTOR %d: WARDEN-09" % sector_num)
+	elif sector_num >= 2:
+		var mb_type: String = "dreadnought" if (sector_num % 2 == 0) else "stalker"
+		_spawn_enemy(mb_type, sector_num, squad_size)
+		AudioSynth.play("miniboss")
+		var mb_label: String = str(EnemyBase.ARCHETYPES[mb_type]["label"])
+		RunState.trigger_callout("MINI-BOSS: %s" % mb_label)
 	else:
-		boss_status_changed.emit(false, 0.0, 1.0)
+		boss_status_changed.emit(false, 0.0, 1.0, "")
 		RunState.trigger_callout("SECTOR %d // %s" % [sector_num, str(info["name"])])
 
 	for _i in range(mini(3, pending_spawns)):
@@ -57,7 +65,6 @@ func _process(delta: float) -> void:
 	if not RunState.in_run or awaiting_draft or not SteamNet.is_host():
 		return
 
-	# Prune freed references safely
 	active_enemies = active_enemies.filter(func(e: EnemyBase) -> bool: return is_instance_valid(e))
 
 	if pending_spawns > 0:
@@ -97,17 +104,18 @@ func _spawn_enemy(kind: String, sector: int, squad_size: int) -> EnemyBase:
 	enemy.global_position = pos + Vector3(RunState.run_rng.randf_range(-1.2, 1.2), 0.0, RunState.run_rng.randf_range(-1.2, 1.2))
 
 	enemy.died.connect(_on_enemy_died)
-	if kind == "boss":
-		enemy.boss_hp_changed.connect(func(cur: float, mx: float) -> void: boss_status_changed.emit(cur > 0.0, cur, mx))
-		boss_status_changed.emit(true, enemy.hp, enemy.max_hp)
+	if enemy.is_boss_tier:
+		var lbl: String = str(EnemyBase.ARCHETYPES[kind]["label"])
+		enemy.boss_hp_changed.connect(func(cur: float, mx: float) -> void: boss_status_changed.emit(cur > 0.0, cur, mx, lbl))
+		boss_status_changed.emit(true, enemy.hp, enemy.max_hp, lbl)
 	active_enemies.append(enemy)
 	return enemy
 
 
-func _on_enemy_died(enemy: EnemyBase, is_boss: bool, _score_val: int) -> void:
+func _on_enemy_died(enemy: EnemyBase, is_boss_tier: bool, _score_val: int) -> void:
 	active_enemies.erase(enemy)
-	if is_boss:
-		boss_status_changed.emit(false, 0.0, 1.0)
+	if is_boss_tier:
+		boss_status_changed.emit(false, 0.0, 1.0, "")
 	_emit_wave_status()
 
 

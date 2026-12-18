@@ -1,6 +1,6 @@
 extends Node3D
-## Root Game Orchestrator connecting MainMenu, ArmoryUI, RunSummaryUI, SteamNet lobbies,
-## ArenaGenerator, WaveDirector, networked PlayerControllers, GameHUD, RelicDraftUI, and Retro Post-Pass.
+## Root Game Orchestrator connecting MainMenu, ArmoryUI, SettingsUI, RunSummaryUI, SteamNet lobbies,
+## ArenaGenerator, WaveDirector, networked PlayerControllers, GameHUD, RelicDraftUI, Music, and Retro Post-Pass.
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
 
@@ -10,6 +10,7 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
 @onready var retro_overlay: ColorRect = $RetroPostLayer/RetroPass
 @onready var main_menu: MainMenu = $UILayer/MainMenu
 @onready var armory_ui: ArmoryUI = $UILayer/ArmoryUI
+@onready var settings_ui: SettingsUI = $UILayer/SettingsUI
 @onready var run_summary_ui: RunSummaryUI = $UILayer/RunSummaryUI
 @onready var game_hud: GameHUD = $UILayer/GameHUD
 @onready var relic_draft_ui: RelicDraftUI = $UILayer/RelicDraftUI
@@ -27,12 +28,19 @@ func _ready() -> void:
 	main_menu.solo_requested.connect(func() -> void: _start_solo(false))
 	main_menu.daily_requested.connect(func() -> void: _start_solo(true))
 	main_menu.armory_requested.connect(_open_armory)
+	main_menu.settings_requested.connect(_open_settings)
 	main_menu.host_coop_requested.connect(func() -> void: SteamNet.host_coop())
 	main_menu.join_coop_requested.connect(func(target: String) -> void: SteamNet.join_coop(target))
 	main_menu.launch_lobby_requested.connect(_on_launch_lobby_requested)
-	main_menu.retro_toggled.connect(_apply_retro_shader)
+	main_menu.retro_toggled.connect(func(on: bool) -> void:
+		RunState.apply_setting("retro_shader", on)
+		_apply_retro_shader(on)
+	)
 
 	armory_ui.closed.connect(func() -> void: main_menu.visible = true)
+	settings_ui.settings_changed.connect(func() -> void: _apply_retro_shader(RunState.retro_shader_enabled))
+	settings_ui.closed.connect(_on_settings_closed)
+
 	run_summary_ui.retry_requested.connect(func(daily: bool) -> void: _start_solo(daily))
 	run_summary_ui.armory_requested.connect(_open_armory)
 	run_summary_ui.menu_requested.connect(func() -> void: main_menu.visible = true)
@@ -48,10 +56,11 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and RunState.in_run and not relic_draft_ui.visible:
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-		else:
+		if settings_ui.visible:
+			settings_ui.visible = false
 			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		else:
+			settings_ui.open()
 
 
 func _apply_retro_shader(enabled: bool) -> void:
@@ -63,6 +72,18 @@ func _open_armory() -> void:
 	main_menu.visible = false
 	run_summary_ui.visible = false
 	armory_ui.open()
+
+
+func _open_settings() -> void:
+	main_menu.visible = false
+	settings_ui.open()
+
+
+func _on_settings_closed() -> void:
+	if RunState.in_run:
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	else:
+		main_menu.visible = true
 
 
 func _on_solo_requested() -> void:
@@ -85,6 +106,7 @@ func _rpc_begin_run(roster: Dictionary, daily_mode: bool = false) -> void:
 	RunState.in_run = true
 	main_menu.visible = false
 	armory_ui.visible = false
+	settings_ui.visible = false
 	run_summary_ui.visible = false
 	game_hud.visible = true
 	relic_draft_ui.visible = false
@@ -101,6 +123,7 @@ func _rpc_begin_run(roster: Dictionary, daily_mode: bool = false) -> void:
 		_spawn_player(pid, str(p_info.get("name", "VANGUARD")), spawn_pos)
 		idx += 1
 
+	AudioSynth.set_music_playing(true)
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 
@@ -118,7 +141,10 @@ func _spawn_player(pid: int, p_name: String, pos: Vector3) -> PlayerController:
 		p.stats_changed.connect(game_hud.update_vitals)
 		p.weapon_rig.weapon_switched.connect(game_hud.update_weapon)
 		p.hitmarker_flash.connect(game_hud.flash_hitmarker)
-		p.hurt_flash.connect(func() -> void: game_hud.flash_screen(Color(0.88, 0.14, 0.14), 0.36))
+		p.hurt_flash.connect(func() -> void:
+			game_hud.flash_screen(Color(0.88, 0.14, 0.14), 0.36)
+			p.add_shake(0.24)
+		)
 		p.heal_flash.connect(func() -> void: game_hud.flash_screen(Color(0.16, 0.80, 0.36), 0.22))
 		p.player_died.connect(_on_player_died)
 	return p
@@ -172,9 +198,11 @@ func _on_player_died(_pid: int) -> void:
 
 
 func _on_run_over(summary: Dictionary) -> void:
+	AudioSynth.set_music_playing(false)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	game_hud.visible = false
 	relic_draft_ui.visible = false
+	settings_ui.visible = false
 	run_summary_ui.show_summary(summary)
 
 

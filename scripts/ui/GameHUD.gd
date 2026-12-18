@@ -14,6 +14,7 @@ var _dash_bar: ProgressBar
 var _buff_label: Label
 var _weapon_labels: Array[Label] = []
 var _boss_box: VBoxContainer
+var _boss_title_label: Label
 var _boss_bar: ProgressBar
 var _flash_rect: ColorRect
 var _hitmarker_label: Label
@@ -101,11 +102,11 @@ func _build_hud() -> void:
 	_boss_box.visible = false
 	tc.add_child(_boss_box)
 
-	var boss_title := Label.new()
-	boss_title.text = "WARDEN-09 // ARENA TITAN"
-	boss_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_title.add_theme_color_override("font_color", Color(0.98, 0.72, 0.15))
-	_boss_box.add_child(boss_title)
+	_boss_title_label = Label.new()
+	_boss_title_label.text = "WARDEN-09 // ARENA TITAN"
+	_boss_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_title_label.add_theme_color_override("font_color", Color(0.98, 0.72, 0.15))
+	_boss_box.add_child(_boss_title_label)
 
 	_boss_bar = _make_bar(Color(0.86, 0.15, 0.15), 14)
 	_boss_box.add_child(_boss_bar)
@@ -147,20 +148,20 @@ func _build_hud() -> void:
 	_dash_bar = _make_bar(Color(0.96, 0.62, 0.04), 8)
 	bl.add_child(_dash_bar)
 
-	# Bottom-Right Weapon Slots (4 weapons + Alt-Fire hint)
+	# Bottom-Right Weapon Slots (6 weapons)
 	var br := HBoxContainer.new()
 	br.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	br.offset_left = -410
+	br.offset_left = -540
 	br.offset_right = -18
 	br.offset_top = -54
 	br.offset_bottom = -18
-	br.add_theme_constant_override("separation", 8)
+	br.add_theme_constant_override("separation", 6)
 	add_child(br)
 
 	for i in range(WeaponRig.WEAPON_DEFS.size()):
 		var lbl := Label.new()
 		lbl.text = "[%d] %s" % [i + 1, str(WeaponRig.WEAPON_DEFS[i]["short"])]
-		lbl.custom_minimum_size = Vector2(92, 32)
+		lbl.custom_minimum_size = Vector2(78, 32)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		br.add_child(lbl)
@@ -248,8 +249,10 @@ func update_hostiles(remaining: int) -> void:
 	_hostiles_label.text = "HOSTILES: %d" % remaining
 
 
-func update_boss(active: bool, cur_hp: float, max_hp: float) -> void:
+func update_boss(active: bool, cur_hp: float, max_hp: float, boss_label: String = "WARDEN-09 // ARENA TITAN") -> void:
 	_boss_box.visible = active
+	if not boss_label.is_empty():
+		_boss_title_label.text = boss_label
 	_boss_bar.max_value = maxf(1.0, max_hp)
 	_boss_bar.value = cur_hp
 

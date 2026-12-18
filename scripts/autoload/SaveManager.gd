@@ -83,7 +83,7 @@ func _ready() -> void:
 
 func _default_data() -> Dictionary:
 	return {
-		"version": 1,
+		"version": 2,
 		"scrap_cores": 120, # Small starter stipend so new players can inspect & try Armory early
 		"high_score": 0,
 		"best_sector": 0,
@@ -93,7 +93,32 @@ func _default_data() -> Dictionary:
 		"upgrades": {},
 		"achievements": {},
 		"daily_best": {},
+		"settings": {
+			"fov": 95.0,
+			"sensitivity": 0.0024,
+			"sfx_volume": 0.85,
+			"music_volume": 0.55,
+			"retro_shader": true,
+			"screen_shake": true,
+			"gyro_aim": false,
+		},
 	}
+
+
+func get_settings() -> Dictionary:
+	var defaults: Dictionary = _default_data()["settings"]
+	var saved: Dictionary = data.get("settings", {})
+	var merged: Dictionary = defaults.duplicate()
+	for k in saved.keys():
+		merged[k] = saved[k]
+	return merged
+
+
+func update_setting(key: String, value: Variant) -> void:
+	var s: Dictionary = get_settings()
+	s[key] = value
+	data["settings"] = s
+	write_save()
 
 
 func load_save() -> void:

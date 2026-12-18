@@ -88,6 +88,31 @@ func build_sector(sector_num: int) -> Dictionary:
 		add_child(pad)
 		pad.global_position = jp_pos
 
+	# Biome 2 & 3 Dynamic Environmental Hazards
+	var biome_idx: int = (sector_num - 1) % ARENA_THEMES.size()
+	if biome_idx == 1: # REACTOR CORE -> Sweeping Laser Grid
+		var laser := ArenaHazard3D.new()
+		laser.hazard_mode = "laser_grid"
+		laser.speed = 1.1
+		add_child(laser)
+		laser.global_position = Vector3(0.0, 1.05, 0.0)
+	elif biome_idx == 2: # OBSIDIAN VAULT -> Twin Patrolling Molten Pylons
+		var p_north := ArenaHazard3D.new()
+		p_north.hazard_mode = "moving_pylon"
+		p_north.patrol_axis = Vector3(1.0, 0.0, 0.0)
+		p_north.patrol_range = 10.5
+		p_north.speed = 1.25
+		add_child(p_north)
+		p_north.global_position = Vector3(0.0, 2.2, -9.0)
+
+		var p_south := ArenaHazard3D.new()
+		p_south.hazard_mode = "moving_pylon"
+		p_south.patrol_axis = Vector3(-1.0, 0.0, 0.0)
+		p_south.patrol_range = 10.5
+		p_south.speed = 1.25
+		add_child(p_south)
+		p_south.global_position = Vector3(0.0, 2.2, 9.0)
+
 	# Arena Pickups (Quad Overdrive + Health + Armor)
 	_spawn_pickup("quad", Vector3(0.0, 0.9, -2.5))
 	_spawn_pickup("health", Vector3(-15.0, 0.9, 14.0))

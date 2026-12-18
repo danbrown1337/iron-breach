@@ -44,6 +44,7 @@ var quad_timer: float = 0.0
 var adrenaline_timer: float = 0.0
 var bob_phase: float = 0.0
 var look_pitch: float = 0.0
+var shake_strength: float = 0.0
 
 var _revive_beacon: Node3D = null
 
@@ -80,9 +81,16 @@ func _ready() -> void:
 
 	if local:
 		weapon_rig.hit_confirmed.connect(_on_hit_confirmed)
+		weapon_rig.shake_requested.connect(add_shake)
 		RunState.relics_changed.connect(_on_relics_changed)
 		camera.fov = RunState.base_fov
 		_emit_stats()
+
+
+func add_shake(amount: float) -> void:
+	if not RunState.screen_shake_enabled:
+		return
+	shake_strength = minf(0.55, maxf(shake_strength, amount))
 
 
 func _build_revive_beacon() -> void:
@@ -134,6 +142,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		weapon_rig.select_weapon(2)
 	elif event.is_action_pressed("weapon_4"):
 		weapon_rig.select_weapon(3)
+	elif event.is_action_pressed("weapon_5"):
+		weapon_rig.select_weapon(4)
+	elif event.is_action_pressed("weapon_6"):
+		weapon_rig.select_weapon(5)
 	elif event.is_action_pressed("weapon_next"):
 		weapon_rig.select_weapon(weapon_rig.current_weapon + 1)
 
@@ -163,7 +175,7 @@ func _physics_process(delta: float) -> void:
 	head.position.y = lerpf(head.position.y, 1.55, minf(1.0, delta * 10.0))
 	weapon_rig.visible = true
 
-	# Steam Deck / Gamepad right-stick look
+	# Steam Deck / Gamepad right-stick look + optional Gyro fine-aim
 	var joy_x: float = Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
 	var joy_y: float = Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
 	if absf(joy_x) > 0.14:
@@ -171,6 +183,12 @@ func _physics_process(delta: float) -> void:
 	if absf(joy_y) > 0.14:
 		look_pitch = clampf(look_pitch - joy_y * 2.4 * delta, -1.42, 1.42)
 		head.rotation.x = look_pitch
+	if RunState.gyro_aim_enabled:
+		var gyro: Vector3 = Input.get_gyroscope()
+		if gyro.length_squared() > 0.0004:
+			rotate_y(gyro.y * 0.45 * delta)
+			look_pitch = clampf(look_pitch + gyro.x * 0.45 * delta, -1.42, 1.42)
+			head.rotation.x = look_pitch
 
 	# Timers
 	if dash_cd > 0.0:
@@ -249,7 +267,11 @@ func _physics_process(delta: float) -> void:
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
 	if is_on_floor() and horiz_speed > 1.0:
 		bob_phase += delta * horiz_speed * 1.15
-	camera.position.y = sin(bob_phase) * (0.055 if is_on_floor() and horiz_speed > 1.0 else 0.0)
+	var shake_off := Vector3.ZERO
+	if shake_strength > 0.001:
+		shake_off = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * (shake_strength * 0.18)
+		shake_strength = maxf(0.0, shake_strength - delta * 2.4)
+	camera.position = Vector3(shake_off.x, sin(bob_phase) * (0.055 if is_on_floor() and horiz_speed > 1.0 else 0.0) + shake_off.y, 0.0)
 
 	# Weapon tick, Primary Fire & Right-Click Alt-Fire
 	weapon_rig.tick(delta, bob_phase, horiz_speed)
